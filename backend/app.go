@@ -84,6 +84,7 @@ func (a *App) startBackground(ctx context.Context) {
 	go a.sessionCleanup(ctx)
 	go a.sleepLoop(ctx)
 	go a.shieldLoop(ctx)
+	go a.statsLoop(ctx) // one sample a minute per running server, for the graphs
 }
 
 func (a *App) serverLock(id string) *sync.Mutex {
@@ -410,6 +411,7 @@ func (a *App) routes() http.Handler {
 
 	m.HandleFunc("GET /api/servers", a.authed(a.handleServers))
 	m.HandleFunc("GET /api/servers/{id}", a.srv("", a.handleServer))
+	m.HandleFunc("GET /api/servers/{id}/stats", a.srv("", a.handleStats))
 	m.HandleFunc("POST /api/servers/{id}/power", a.srv("power", a.handlePower))
 	m.HandleFunc("POST /api/servers/{id}/command", a.srv("console", a.handleCommand))
 	m.HandleFunc("GET /api/servers/{id}/ws", a.srv("console", a.handleWS))

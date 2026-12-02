@@ -8,6 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- **Statistics tab** on every server: CPU, memory, disk and (Minecraft) players over the last hour, 6 hours, 24 hours
+  or 7 days, with averages, peaks and the share of time the server was online; hover or arrow keys for exact values,
+  a table view, gaps when the server was off. One sample a minute while a server runs, kept 8 days in the panel's
+  database (`server_stats`), deleted with the server. API: `GET /api/servers/{id}/stats?range=1h|6h|24h|7d`.
 - **Cluster ports closed to the Internet** (*Admin* → *Firewall* → *Exposure*, off by default, with the firewall
   agents): Kubernetes listens on every address of every machine — the API (6443), the kubelet (10250), k3s' image
   mirror (5001), etcd (2379-2380) and kube-proxy's health checks — and only the machines of the cluster need them.
