@@ -801,6 +801,7 @@ export const fr: Messages = {
   "stats.cpuOfLimit": "Part de la limite CPU du serveur, moyenne par point",
   "stats.cpuPeakCol": "Pic CPU",
   "stats.diskHint": "Taille des fichiers du serveur",
+  "stats.emptyTitle": "Pas de données sur cette période",
   "stats.footer": "Un relevé par minute quand le serveur tourne, gardé 8 jours. Les trous sont les moments où il était éteint.",
   "stats.limit": "limite",
   "stats.memAvg": "Mémoire moyenne",

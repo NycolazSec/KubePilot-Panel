@@ -800,6 +800,7 @@ export const en = {
   "stats.cpuOfLimit": "Share of the server's CPU limit, averaged per point",
   "stats.cpuPeakCol": "CPU peak",
   "stats.diskHint": "Size of the server's files",
+  "stats.emptyTitle": "No data for this period",
   "stats.footer": "One sample a minute while the server runs, kept 8 days. Gaps are times the server was off.",
   "stats.limit": "limit",
   "stats.memAvg": "Average memory",

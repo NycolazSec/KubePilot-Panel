@@ -1,8 +1,8 @@
-import { Activity, Cpu, Gamepad2, HardDrive, MemoryStick, Table } from 'lucide-react';
+import { Activity, ChartLine, Cpu, Gamepad2, HardDrive, MemoryStick, Table } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { get } from '../../api';
 import TimeChart from '../../components/TimeChart';
-import { Button, Card, ErrorBox, Loading, Tabs, useLoad } from '../../components/ui';
+import { Button, Card, Empty, ErrorBox, Loading, Tabs, useLoad } from '../../components/ui';
 import { locale, t } from '../../i18n';
 import { bytes, cpuPct } from '../../lib/format';
 import { useServer } from './ServerLayout';
@@ -56,7 +56,9 @@ export default function Stats() {
           : <Tile icon={<HardDrive />} label={t('common.disk')} value={bytes(pts.length ? pts[pts.length - 1].disk : 0)} sub={`/ ${bytes(lim.disk, 0)}`} />}
       </div>
 
-      {table ? (
+      {!pts.length ? (
+        <Card><Empty icon={<ChartLine />} title={t('stats.emptyTitle')}>{t('stats.noData')}</Empty></Card>
+      ) : table ? (
         <Card padded={false}>
           <div className="max-h-[560px] overflow-auto">
             <table className="w-full text-[13px]">
@@ -88,11 +90,11 @@ export default function Stats() {
               points={pts.map((p) => ({ t: p.t, v: cpu(p.cpu), extra: t('stats.peak', { value: pct(cpu(p.cpuMax)) }) }))} />
           </Card>
           <Card title={<span className="flex items-center gap-2"><MemoryStick className="h-4 w-4 text-ink-400" />{t('common.memory')}</span>} description={t('stats.memHint')}>
-            <TimeChart {...common} label={t('common.memory')} fmt={(v) => bytes(v, 1)} limit={lim.mem}
+            <TimeChart {...common} bytes label={t('common.memory')} fmt={(v) => bytes(v, 1)} limit={lim.mem}
               points={pts.map((p) => ({ t: p.t, v: p.mem, extra: t('stats.peak', { value: bytes(p.memMax) }) }))} />
           </Card>
           <Card title={<span className="flex items-center gap-2"><HardDrive className="h-4 w-4 text-ink-400" />{t('common.disk')}</span>} description={t('stats.diskHint')}>
-            <TimeChart {...common} label={t('common.disk')} fmt={(v) => bytes(v, 1)} limit={lim.disk} max={Math.max(...pts.map((p) => p.disk), 0) * 1.25}
+            <TimeChart {...common} bytes label={t('common.disk')} fmt={(v) => bytes(v, 1)} limit={lim.disk} max={Math.max(...pts.map((p) => p.disk), 0) * 1.25}
               points={pts.map((p) => ({ t: p.t, v: p.disk }))} />
           </Card>
           {hasPlayers && (

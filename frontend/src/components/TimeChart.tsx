@@ -8,9 +8,9 @@ export type TimePoint = { t: number; v: number; extra?: string };
  * data (the server was off), and a crosshair that snaps to the nearest point with a tooltip (mouse, touch, or the
  * arrow keys once focused). Drawn in pixels from the container's width, so text is never stretched.
  */
-export default function TimeChart({ points, from, to, bucket, max, limit, fmt, label, height = 168 }: {
+export default function TimeChart({ points, from, to, bucket, max, limit, fmt, label, height = 168, bytes }: {
   points: TimePoint[]; from: number; to: number; bucket: number; max?: number; limit?: number;
-  fmt: (v: number) => string; label: string; height?: number;
+  fmt: (v: number) => string; label: string; height?: number; bytes?: boolean; // bytes: round to MiB / GiB, not powers of ten
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(600);
@@ -26,7 +26,11 @@ export default function TimeChart({ points, from, to, bucket, max, limit, fmt, l
 
   const padL = 52, padR = 12, padT = 10, padB = 24;
   const iw = w - padL - padR, ih = height - padT - padB;
-  const top = useMemo(() => niceCeil(Math.max(max ?? 0, limit ?? 0, ...points.map((p) => p.v), 1e-9)), [points, max, limit]);
+  const top = useMemo(() => {
+    const m = Math.max(max ?? 0, limit ?? 0, ...points.map((p) => p.v), 1e-9);
+    const unit = bytes ? (m >= 2 ** 30 ? 2 ** 30 : 2 ** 20) : 1;
+    return niceCeil(m / unit) * unit;
+  }, [points, max, limit, bytes]);
   const x = (ts: number) => padL + ((ts - from) / Math.max(1, to - from)) * iw;
   const y = (v: number) => padT + ih - (Math.min(v, top) / top) * ih;
 
@@ -42,9 +46,14 @@ export default function TimeChart({ points, from, to, bucket, max, limit, fmt, l
     return out;
   }, [points, bucket]);
 
+  // ticks on round local times (every 15 min, 1 h, 6 h, 1 day…), as many as fit
   const ticks = useMemo(() => {
-    const n = w < 420 ? 3 : 5;
-    return Array.from({ length: n }, (_, i) => from + ((to - from) * i) / (n - 1));
+    const most = w < 420 ? 3 : w < 640 ? 5 : 7;
+    const step = [300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400, 172800].find((st) => (to - from) / st <= most) ?? 172800;
+    const off = -new Date(from * 1000).getTimezoneOffset() * 60;
+    const out: number[] = [];
+    for (let ts = Math.ceil((from + off) / step) * step - off; ts <= to; ts += step) out.push(ts);
+    return out;
   }, [from, to, w]);
   const tickFmt = (ts: number) => new Date(ts * 1000).toLocaleString(locale, to - from > 2 * 86400 ? { weekday: 'short', day: 'numeric' } : { hour: '2-digit', minute: '2-digit' });
   const tipFmt = (ts: number) => new Date(ts * 1000).toLocaleString(locale, { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -81,7 +90,7 @@ export default function TimeChart({ points, from, to, bucket, max, limit, fmt, l
           </g>
         ))}
         {ticks.map((ts, i) => (
-          <text key={i} x={x(ts)} y={height - 6} textAnchor={i === 0 ? 'start' : i === ticks.length - 1 ? 'end' : 'middle'} className="fill-ink-400 text-[11px] tabular-nums">{tickFmt(ts)}</text>
+          <text key={i} x={x(ts)} y={height - 6} textAnchor={x(ts) < padL + 24 ? 'start' : x(ts) > w - padR - 24 ? 'end' : 'middle'} className="fill-ink-400 text-[11px] tabular-nums">{tickFmt(ts)}</text>
         ))}
         {limit != null && limit > 0 && limit <= top && (
           <g>
@@ -104,7 +113,6 @@ export default function TimeChart({ points, from, to, bucket, max, limit, fmt, l
           </g>
         )}
       </svg>
-      {!points.length && <p className="absolute inset-0 flex items-center justify-center pl-12 text-[13px] text-ink-400">{t('stats.noData')}</p>}
       {hp && (
         <div className="pointer-events-none absolute top-0 z-10 w-40 rounded-lg border border-ink-700 bg-ink-850 px-2.5 py-1.5 text-xs shadow-pop" style={{ left: tipLeft }}>
           <p className="text-ink-400">{tipFmt(hp.t)}</p>
