@@ -2,6 +2,7 @@ import '@fontsource-variable/inter';
 import '@fontsource/jetbrains-mono/400.css';
 import '@fontsource/jetbrains-mono/600.css';
 import './index.css';
+import { applyTheme } from './lib/theme';
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import ReactDOM from 'react-dom/client';
@@ -37,6 +38,8 @@ import AdminSettings from './pages/admin/AdminSettings';
 import AdminActivity from './pages/admin/AdminActivity';
 import AdminFirewall from './pages/admin/AdminFirewall';
 import AdminNodes from './pages/admin/AdminNodes';
+
+applyTheme(); // before the first render: no flash of the wrong theme
 
 type AuthCtx = { me: Me | null; setMe: (m: Me | null) => void; refresh: () => Promise<void> };
 const Auth = createContext<AuthCtx>(null!);

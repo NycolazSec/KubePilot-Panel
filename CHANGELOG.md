@@ -8,6 +8,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- **New interface**: a light theme (the default) next to the dark one, following the system unless you pick one
+  (switch at the bottom of the sidebar and on the sign-in page, saved per browser); the console, the code editor and
+  Minecraft MOTDs stay dark. Cleaner shell and components: sidebar with a search box, rounded cards with soft
+  shadows, larger titles, icon stat tiles, sentence-case table headers, smoother dialogs and toasts, a new sign-in page.
+- **Command palette** (`Ctrl+K` / `⌘K`, or the sidebar's search box): jump to any server (with its state and
+  address) or page, switch the theme or sign out from the keyboard.
 - **Cluster ports closed to the Internet** (*Admin* → *Firewall* → *Exposure*, off by default, with the firewall
   agents): Kubernetes listens on every address of every machine — the API (6443), the kubelet (10250), k3s' image
   mirror (5001), etcd (2379-2380) and kube-proxy's health checks — and only the machines of the cluster need them.
