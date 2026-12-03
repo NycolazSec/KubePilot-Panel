@@ -14,6 +14,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   shadows, larger titles, icon stat tiles, sentence-case table headers, smoother dialogs and toasts, a new sign-in page.
 - **Command palette** (`Ctrl+K` / `⌘K`, or the sidebar's search box): jump to any server (with its state and
   address) or page, switch the theme or sign out from the keyboard.
+- **tcpcat's AI on the exposure check** (*Admin* → *Firewall* → *Exposure*): the agents now detect the service
+  behind each open port (`-sV`), then [tcpcat](https://tcpcat.io)'s own AI, which runs offline inside the binary,
+  judges each one, in every language of the interface: **to fix**, **to review** or **as expected**, with a
+  severity, why it matters, how to fix it and the evidence it rests on (banner, protocol probe, known CVEs, or "port
+  number only"), plus how the scan went for each machine. Ports the AI says to fix count as problems. Service
+  detection looks known vulnerabilities up on OSV.dev (product and version only). tcpcat 1.7.0 → 1.11.0.
 - **Cluster ports closed to the Internet** (*Admin* → *Firewall* → *Exposure*, off by default, with the firewall
   agents): Kubernetes listens on every address of every machine — the API (6443), the kubelet (10250), k3s' image
   mirror (5001), etcd (2379-2380) and kube-proxy's health checks — and only the machines of the cluster need them.

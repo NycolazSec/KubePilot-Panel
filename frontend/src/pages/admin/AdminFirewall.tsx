@@ -1,6 +1,6 @@
-import { Ban, Radar, Save, Shield, ShieldAlert, ShieldCheck, ShieldOff, Unlock } from 'lucide-react';
+import { Ban, ChevronRight, Radar, Save, Shield, ShieldAlert, ShieldCheck, ShieldOff, Sparkles, Unlock } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { del, ExposedKind, get, post, put, ShieldInfo, ShieldSettings } from '../../api';
+import { AIFinding, del, ExposedKind, ExposedPort, get, post, put, ShieldInfo, ShieldSettings } from '../../api';
 import FirewallRules from '../../components/FirewallRules';
 import { Badge, Button, Card, Empty, ErrorBox, Field, IconButton, Loading, Tabs, Toggle, useLoad, useUI } from '../../components/ui';
 import { t } from '../../i18n';
@@ -153,19 +153,70 @@ function ExposureCard({ data, reload }: { data: ShieldInfo; reload: () => void }
               </div>
               {r.error ? <p className="mt-2 text-sm text-red-400">{r.error}</p> : (
                 <>
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {r.open.length === 0 ? <span className="text-sm text-ink-400">{t('fw.auditNothing')}</span> : r.open.map((p) => (
-                      <Badge key={p.port} color={kindColor[p.kind]}><span className="font-mono">{p.port}</span> {t(`fw.kind.${p.kind}` as any)}</Badge>
-                    ))}
-                  </div>
-                  <p className={clsx('mt-2 text-xs', r.problems ? 'text-red-400' : 'text-emerald-400')}>{r.problems ? t('fw.auditProblems', { n: r.problems }) : t('fw.auditClean')}</p>
+                  {!!r.story?.length && (
+                    <div className="mt-2 flex gap-2 text-xs text-ink-400">
+                      <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-300" />
+                      <div className="space-y-0.5">{r.story.map((l, i) => <p key={i}>{l}</p>)}</div>
+                    </div>
+                  )}
+                  {r.open.length === 0 ? <p className="mt-2 text-sm text-ink-400">{t('fw.auditNothing')}</p> : (
+                    <ul className="mt-3 divide-y divide-ink-800 overflow-hidden rounded-md border border-ink-800">
+                      {[...r.open].sort(byVerdict).map((p) => <ExposedPortRow key={p.port} p={p} />)}
+                    </ul>
+                  )}
+                  <p className={clsx('mt-2 text-xs', r.problems ? 'text-red-400' : r.review ? 'text-amber-300' : 'text-emerald-400')}>
+                    {r.problems ? t('fw.auditProblems', { n: r.problems }) : r.review ? t('fw.auditReview', { n: r.review }) : t('fw.auditClean')}
+                  </p>
                 </>
               )}
             </div>
           ))}
+          <p className="text-xs text-ink-500">{t('fw.aiCredit')}</p>
         </div>
       )}
     </Card>
+  );
+}
+
+const verdictRank = { fix: 0, review: 1, ok: 2 };
+const byVerdict = (a: ExposedPort, b: ExposedPort) =>
+  (a.ai ? verdictRank[a.ai.verdict] : a.kind === 'cluster' ? 0 : 1) - (b.ai ? verdictRank[b.ai.verdict] : b.kind === 'cluster' ? 0 : 1) || a.port - b.port;
+
+const verdictColor: Record<AIFinding['verdict'], 'red' | 'yellow' | 'green'> = { fix: 'red', review: 'yellow', ok: 'green' };
+
+/** One open port: what the panel knows it is, and what tcpcat's AI says about it (click for why, fix and evidence). */
+function ExposedPortRow({ p }: { p: ExposedPort }) {
+  const [open, setOpen] = useState(false);
+  const ai = p.ai;
+  const more = !!ai && !!(ai.why || ai.fix || ai.evidence?.length);
+  return (
+    <li className="bg-ink-900/40">
+      <button type="button" disabled={!more} onClick={() => setOpen(!open)} aria-expanded={more ? open : undefined}
+        className={clsx('flex w-full items-start gap-3 px-3 py-2 text-left', more && 'hover:bg-ink-800/50')}>
+        <ChevronRight className={clsx('mt-0.5 h-4 w-4 shrink-0 text-ink-500 transition-transform', open && 'rotate-90', !more && 'invisible')} />
+        <span className="w-14 shrink-0 font-mono text-sm text-ink-100">{p.port}</span>
+        <span className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
+          <span className="flex shrink-0 flex-wrap gap-1.5">
+            <Badge color={kindColor[p.kind]}>{t(`fw.kind.${p.kind}` as any)}</Badge>
+            {ai && <Badge color={verdictColor[ai.verdict]}>{t(`fw.ai.${ai.verdict}` as any)}{ai.verdict !== 'ok' && ` · ${t(`fw.ai.sev.${ai.severity}` as any)}`}</Badge>}
+          </span>
+          {ai && <span className="min-w-0 text-sm text-ink-200">{ai.title}</span>}
+        </span>
+      </button>
+      {open && ai && (
+        <div className="space-y-2 border-t border-ink-800 px-3 py-3 pl-[5.75rem] text-[13px]">
+          {ai.service && <p className="text-ink-400"><span className="text-ink-500">{t('fw.ai.service')} </span>{ai.service}</p>}
+          {ai.why && <p className="text-ink-300"><span className="font-medium text-ink-100">{t('fw.ai.why')} </span>{ai.why}</p>}
+          {ai.fix && <p className="text-ink-300"><span className="font-medium text-ink-100">{t('fw.ai.fix')} </span>{ai.fix}</p>}
+          {!!ai.evidence?.length && (
+            <div>
+              <p className="font-medium text-ink-100">{t('fw.ai.evidence')}</p>
+              <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs text-ink-400">{ai.evidence.map((e, i) => <li key={i}>{e}</li>)}</ul>
+            </div>
+          )}
+        </div>
+      )}
+    </li>
   );
 }
 
