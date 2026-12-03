@@ -292,5 +292,6 @@
   "data after the end of the copy": "des données après la fin de la copie",
   "the copy doesn't match the original": "la copie ne correspond pas à l'original",
   "the copy ended early": "la copie s'est arrêtée avant la fin",
-  "the new volume isn't empty": "le nouveau volume n'est pas vide"
+  "the new volume isn't empty": "le nouveau volume n'est pas vide",
+  "The server is being moved to another machine: its files are back when it's done": "Le serveur est en cours de déplacement vers une autre machine : ses fichiers reviennent quand c'est fini"
 }

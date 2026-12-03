@@ -29,6 +29,7 @@ const (
 	selectedNodeAnn     = "volume.kubernetes.io/selected-node" // where a WaitForFirstConsumer volume gets created
 	roleIncoming        = "incoming"                           // a transfer's new volume, until the switch
 	roleOld             = "data-old"                           // the volume a server left, until it's deleted
+	roleKept            = "data-kept"                          // the volume a server left when it didn't start on the new machine: never removed automatically
 )
 
 type transferState struct {
@@ -181,8 +182,8 @@ func (a *App) transferTargets(ctx context.Context, s *Server, lang string) ([]tr
 func (a *App) transfer(ctx context.Context, s *Server, ts *transferState) error {
 	hub := a.hub(s.ID)
 	set := func(f func(t *transferState)) { updateTransfer(ts, f) }
-	wasRunning := a.kube.Replicas(s.ID) > 0
-	a.clearAsleep(ctx, s) // mc-router must not wake it up in the middle
+	wasRunning := a.kube.Replicas(s.ID) > 0 || s.Asleep // an asleep server starts there, and auto-sleep puts it back to sleep
+	a.clearAsleep(ctx, s)                               // mc-router must not wake it up in the middle
 
 	// 1. stop it
 	if wasRunning || a.kube.PodExists(s.ID) {
@@ -274,7 +275,7 @@ func (a *App) transfer(ctx context.Context, s *Server, ts *transferState) error 
 	}
 	if sp, err := a.spec(s); err == nil {
 		_ = a.kube.EnsureService(ctx, sp)
-		if !wasRunning && a.kube.Replicas(s.ID) >= 0 {
+		if !wasRunning { // the stopped server's StatefulSet points at its new volume and machine
 			if err := a.kube.ApplyStatefulSet(ctx, sp, 0); err != nil {
 				return a.keepOld(ctx, s, oldClaim, err)
 			}
@@ -297,8 +298,9 @@ func (a *App) transfer(ctx context.Context, s *Server, ts *transferState) error 
 }
 
 // keepOld: the server moved but didn't start there — its old volume is kept (labelled), so nothing is lost.
+// It goes with the server, or by hand.
 func (a *App) keepOld(ctx context.Context, s *Server, oldClaim string, err error) error {
-	_ = a.kube.LabelClaim(ctx, oldClaim, roleOld)
+	_ = a.kube.LabelClaim(ctx, oldClaim, roleKept)
 	log.Printf("transfer %s: moved, but: %v (old volume %s kept)", s.ID, err, oldClaim)
 	return errCode(500, "The files were moved, but the server didn't start on its new machine: %s", trErr("en", err))
 }
@@ -313,17 +315,29 @@ func (a *App) transferCleanup(ctx context.Context) {
 		return
 	}
 	for _, pvc := range list.Items {
-		s, err := a.db.Server(pvc.Labels[lblServer])
-		if err == nil && claimName(s) == pvc.Name { // the switch was recorded: it's the server's volume
+		id := pvc.Labels[lblServer]
+		if t := transferOf(id); t != nil && t.Ended == 0 {
+			continue // a transfer started since
+		}
+		s, err := a.db.Server(id)
+		switch {
+		case err == nil && claimName(s) == pvc.Name: // the switch was recorded: it's the server's volume
 			_ = a.kube.LabelClaim(ctx, pvc.Name, "data")
 			continue
-		}
-		if pvc.Labels[lblRole] == roleOld && err != nil && !errors.Is(err, ErrNotFound) {
+		case err != nil && !errors.Is(err, ErrNotFound):
 			continue // the database can't say: keep it
 		}
 		log.Printf("transfer: removing the volume %s left by an interrupted transfer", pvc.Name)
 		_ = a.kube.DeleteClaim(ctx, pvc.Name)
 	}
+}
+
+// transferring: files can't be reached while they are being moved (an edit would be left behind).
+func transferring(id string) error {
+	if t := transferOf(id); t != nil && t.Ended == 0 {
+		return errCode(409, "The server is being moved to another machine: its files are back when it's done")
+	}
+	return nil
 }
 
 // ---------- API

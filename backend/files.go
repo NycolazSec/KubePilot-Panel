@@ -27,6 +27,9 @@ const (
 // openRoot opens the server's data directory as an os.Root: every path below is
 // resolved inside it and can never escape, even through symlinks planted by the game.
 func (a *App) openRoot(ctx context.Context, s *Server) (Vol, int, error) {
+	if err := transferring(s.ID); err != nil {
+		return nil, 0, err
+	}
 	root, err := a.kube.OpenVolume(ctx, s.ID)
 	if err != nil {
 		return nil, 0, err

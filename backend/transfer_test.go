@@ -57,3 +57,20 @@ func TestServerVolumeClaim(t *testing.T) {
 		t.Fatalf("start: %d", code)
 	}
 }
+
+func TestFilesLockedDuringTransfer(t *testing.T) {
+	transfers.Lock()
+	transfers.m["mv1"] = &transferState{Server: "mv1", Phase: "copying", Started: now()}
+	transfers.Unlock()
+	t.Cleanup(func() { transfers.Lock(); delete(transfers.m, "mv1"); transfers.Unlock() })
+	if err := transferring("mv1"); err == nil {
+		t.Fatal("files reachable during a transfer")
+	}
+	if _, _, err := (&App{}).openRoot(t.Context(), &Server{ID: "mv1"}); err == nil {
+		t.Fatal("openRoot during a transfer")
+	}
+	updateTransfer(transfers.m["mv1"], func(t *transferState) { t.Phase, t.Ended = "done", now() })
+	if err := transferring("mv1"); err != nil || transferring("other") != nil {
+		t.Fatal(err)
+	}
+}
