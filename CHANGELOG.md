@@ -8,6 +8,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- **Move a server to another machine in one click** (*Admin* → *Servers* → ⇄, with several machines). The page
+  lists the machines with their free memory and why one can't take the server. The server stops, and a new volume
+  is created on the target machine. Its files are streamed there by the node agents, with owners, modes, times and
+  links kept, then verified end to end: counts and a SHA-256 of every path and byte. Only then does the server
+  switch to its new volume (and its standard ports, taken again there), and it starts again if it was running. The
+  old volume is deleted last. Any failure before the switch leaves the server where it was, with its files
+  untouched. Progress is shown live and in the console. Volumes left by a transfer the panel's restart cut short
+  are cleaned up at start.
+
 - **Alerts on Discord and by email**: each server has an *Alerts* tab. Alerts go to a Discord channel through a
   webhook (set by whoever may change the server's settings), and by email to every user with access who turns
   emails on for themselves. Events: crash, with the probable cause, how to fix it and the log lines from the crash

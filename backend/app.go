@@ -61,6 +61,14 @@ type App struct {
 }
 
 func newApp(cfg Config, db *DB, kube *Kube) *App {
+	if kube != nil { // a server's volume changes claim when it moves to another node (transfer.go)
+		kube.claimOf = func(id string) string {
+			if s, err := db.Server(id); err == nil {
+				return s.Volume
+			}
+			return ""
+		}
+	}
 	return &App{
 		cfg: cfg, db: db, kube: kube, ctx: context.Background(),
 		hubs: map[string]*Hub{}, locks: map[string]*sync.Mutex{}, disk: map[string]int64{},
@@ -88,6 +96,7 @@ func (a *App) startBackground(ctx context.Context) {
 	go a.sessionCleanup(ctx)
 	go a.sleepLoop(ctx)
 	go a.alertLoop(ctx)
+	go a.transferCleanup(ctx)
 	go a.shieldLoop(ctx)
 	go a.statsLoop(ctx) // one sample a minute per running server, for the graphs
 }
@@ -499,6 +508,8 @@ func (a *App) routes() http.Handler {
 	m.HandleFunc("POST /api/admin/servers", a.admin(a.handleAdminServerCreate))
 	m.HandleFunc("PUT /api/admin/servers/{id}", a.admin(a.handleAdminServerUpdate))
 	m.HandleFunc("DELETE /api/admin/servers/{id}", a.admin(a.handleAdminServerDelete))
+	m.HandleFunc("GET /api/admin/servers/{id}/transfer", a.admin(a.handleTransferInfo))
+	m.HandleFunc("POST /api/admin/servers/{id}/transfer", a.admin(a.handleTransfer))
 	m.HandleFunc("GET /api/admin/nodes", a.admin(a.handleAdminNodes))
 	m.HandleFunc("PUT /api/admin/nodes/{name}", a.admin(a.handleAdminNodeSave))
 	m.HandleFunc("POST /api/admin/nodes/invite", a.admin(a.handleAdminNodeInvite))

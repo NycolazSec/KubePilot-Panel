@@ -55,7 +55,7 @@ func nodeKeys(token string) (host, client ed25519.PrivateKey) {
 
 // agentOp is the command of one SSH session (the exec request's payload).
 type agentOp struct {
-	Op   string `json:"op"`             // sftp, du, rmall, ping
+	Op   string `json:"op"`             // sftp, du, rmall, ping, tarout, tarin
 	Vol  string `json:"vol,omitempty"`  // directory of the volume, below the storage root
 	Path string `json:"path,omitempty"` // rmall: path inside the volume
 }
@@ -281,6 +281,15 @@ func (ag *nodeAgent) run(ch ssh.Channel, op agentOp) error {
 			return fmt.Errorf("refusing to remove the volume itself")
 		}
 		return errno(root.RemoveAll(p))
+	case "tarout": // the whole volume, to move its server to another node (tarvol.go)
+		_, err := writeVolTar(root, ch)
+		return err
+	case "tarin": // into a new, empty volume: what it received, verified
+		st, err := readVolTar(root, ch)
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(ch).Encode(st)
 	}
 	return fmt.Errorf("unknown operation")
 }
