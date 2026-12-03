@@ -18,6 +18,20 @@ import (
 
 // makeVolume fills a folder with what game servers hold: nested folders, big and empty files, modes, owners,
 // links (one pointing outside), a read-only folder, a FIFO.
+// tempVolDir: a temporary folder the test can remove even when it holds read-only folders (CI doesn't run as root).
+func tempVolDir(t *testing.T) string {
+	dir := t.TempDir()
+	t.Cleanup(func() { // runs before TempDir's own cleanup
+		_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+			if err == nil && d.IsDir() {
+				_ = os.Chmod(p, 0o700)
+			}
+			return nil
+		})
+	})
+	return dir
+}
+
 func makeVolume(t *testing.T, dir string) {
 	t.Helper()
 	must := func(err error) {
@@ -113,7 +127,7 @@ func sameTree(t *testing.T, a, b string) {
 }
 
 func TestVolTarRoundTrip(t *testing.T) {
-	src, dst := t.TempDir(), t.TempDir()
+	src, dst := tempVolDir(t), tempVolDir(t)
 	makeVolume(t, src)
 	var moved int64
 	st, err := copyVolume(context.Background(), nil, volEnd{Path: src}, volEnd{Path: dst}, func(n int64) { moved += n })
@@ -131,7 +145,7 @@ func TestVolTarRoundTrip(t *testing.T) {
 }
 
 func TestVolTarDetectsDamage(t *testing.T) {
-	src := t.TempDir()
+	src := tempVolDir(t)
 	makeVolume(t, src)
 	root, _ := os.OpenRoot(src)
 	defer root.Close()
@@ -140,7 +154,7 @@ func TestVolTarDetectsDamage(t *testing.T) {
 		t.Fatal(err)
 	}
 	extract := func(b []byte) error {
-		dst, err := os.OpenRoot(t.TempDir())
+		dst, err := os.OpenRoot(tempVolDir(t))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -191,7 +205,7 @@ func TestVolTarDetectsDamage(t *testing.T) {
 }
 
 func TestCopyVolumeThroughAgents(t *testing.T) {
-	rootA, rootB := t.TempDir(), t.TempDir()
+	rootA, rootB := tempVolDir(t), tempVolDir(t)
 	addrs := map[string]string{"node-a": startAgent(t, rootA), "node-b": startAgent(t, rootB)}
 	pool, err := newNodePool(nil, "", "", staticToken(testNodeToken))
 	if err != nil {
@@ -231,7 +245,7 @@ func TestCopyVolumeThroughAgents(t *testing.T) {
 		t.Fatalf("non-empty: %v", err)
 	}
 	// without agents, only the panel's own node
-	if _, err := copyVolume(ctx, nil, volEnd{Node: "node-a", Dir: "srv-abc123-data"}, volEnd{Path: t.TempDir()}, nil); !errors.Is(err, errNoAgent) {
+	if _, err := copyVolume(ctx, nil, volEnd{Node: "node-a", Dir: "srv-abc123-data"}, volEnd{Path: tempVolDir(t)}, nil); !errors.Is(err, errNoAgent) {
 		t.Fatalf("no agents: %v", err)
 	}
 }
