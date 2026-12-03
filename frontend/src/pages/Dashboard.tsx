@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { ChevronRight, Copy, Play, RotateCw, Search, Server as ServerIcon, Square } from 'lucide-react';
+import { ChevronRight, CircleAlert, Copy, MemoryStick, Play, Power, RotateCw, Search, Server as ServerIcon, Square } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { get, post, Server } from '../api';
@@ -18,12 +18,22 @@ function Metric({ value, max, label }: { value: number; max: number; label: stri
   );
 }
 
-function Stat({ label, value, sub }: { label: string; value: React.ReactNode; sub?: React.ReactNode }) {
+const tone = {
+  gray: 'bg-ink-750 text-ink-300 ring-ink-700',
+  green: 'bg-emerald-500/10 text-emerald-400 ring-emerald-500/20',
+  violet: 'bg-brand-500/10 text-brand-400 ring-brand-500/20',
+  red: 'bg-red-500/10 text-red-400 ring-red-500/20',
+};
+
+function Stat({ label, value, sub, icon, color = 'gray' }: { label: string; value: React.ReactNode; sub?: React.ReactNode; icon: React.ReactNode; color?: keyof typeof tone }) {
   return (
-    <div className="card px-4 py-3">
-      <p className="text-2xs font-medium uppercase tracking-wider text-ink-400">{label}</p>
-      <p className="mt-1 text-lg font-semibold tabular-nums">{value}</p>
-      {sub && <p className="text-xs text-ink-400">{sub}</p>}
+    <div className="card flex items-start gap-3.5 px-5 py-4">
+      <div className={clsx('flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset [&_svg]:h-[18px] [&_svg]:w-[18px]', tone[color])}>{icon}</div>
+      <div className="min-w-0">
+        <p className="text-[13px] text-ink-400">{label}</p>
+        <p className="mt-0.5 text-2xl font-semibold tabular-nums tracking-tight">{value}</p>
+        {sub && <p className="mt-0.5 truncate text-xs text-ink-400">{sub}</p>}
+      </div>
     </div>
   );
 }
@@ -83,10 +93,10 @@ export default function Dashboard() {
 
       {data && (
         <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Stat label={t('nav.servers')} value={servers.length} />
-          <Stat label={t('status.running')} value={<span className="text-emerald-300">{online}</span>} sub={t('dashboard.offlineCount', { count: servers.length - online })} />
-          <Stat label={t('dashboard.memoryUsed')} value={bytes(memUsed, 1)} sub={t('dashboard.memoryOf', { total: mb(memAlloc) })} />
-          <Stat label={t('dashboard.incidents')} value={<span className={crashed ? 'text-red-300' : ''}>{crashed}</span>} sub={crashed ? tn('dashboard.crashed', crashed) : t('dashboard.noCrash')} />
+          <Stat icon={<ServerIcon />} color="violet" label={t('nav.servers')} value={servers.length} />
+          <Stat icon={<Power />} color="green" label={t('status.running')} value={online} sub={t('dashboard.offlineCount', { count: servers.length - online })} />
+          <Stat icon={<MemoryStick />} label={t('dashboard.memoryUsed')} value={bytes(memUsed, 1)} sub={t('dashboard.memoryOf', { total: mb(memAlloc) })} />
+          <Stat icon={<CircleAlert />} color={crashed ? 'red' : 'gray'} label={t('dashboard.incidents')} value={<span className={crashed ? 'text-red-300' : ''}>{crashed}</span>} sub={crashed ? tn('dashboard.crashed', crashed) : t('dashboard.noCrash')} />
         </div>
       )}
 

@@ -8,6 +8,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- **New interface**: a light theme (the default) next to the dark one, following the system unless you pick one
+  (switch at the bottom of the sidebar and on the sign-in page, saved per browser); the console, the code editor and
+  Minecraft MOTDs stay dark. Cleaner shell and components: sidebar with a search box, rounded cards with soft
+  shadows, larger titles, icon stat tiles, sentence-case table headers, smoother dialogs and toasts, a new sign-in page.
+- **Command palette** (`Ctrl+K` / `⌘K`, or the sidebar's search box): jump to any server (with its state and
+  address) or page, switch the theme or sign out from the keyboard.
 - **tcpcat's AI on the exposure check** (*Admin* → *Firewall* → *Exposure*): the agents now detect the service
   behind each open port (`-sV`), then [tcpcat](https://tcpcat.io)'s own AI, which runs offline inside the binary,
   judges each one, in every language of the interface: **to fix**, **to review** or **as expected**, with a
