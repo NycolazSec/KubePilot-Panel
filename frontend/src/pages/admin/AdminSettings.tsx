@@ -5,6 +5,7 @@ import { Button, Card, ErrorBox, Field, Loading, useLoad, useUI } from '../../co
 import { useAuth } from '../../main';
 import BackupStorageCard from '../../components/BackupStorageCard';
 import MailCard from '../../components/MailCard';
+import AlertsForm from '../../components/AlertsForm';
 import { t } from '../../i18n';
 
 export default function AdminSettings() {
@@ -49,6 +50,13 @@ export default function AdminSettings() {
       </div>
     </Card>
     <MailCard />
+    <section className="space-y-3 pt-2">
+      <div>
+        <h2 className="text-base font-semibold text-ink-100">{t('alerts.adminTitle')}</h2>
+        <p className="mt-0.5 text-[13px] text-ink-400">{t('alerts.adminSubtitle')}</p>
+      </div>
+      <AlertsForm base="/admin/alerts" admin />
+    </section>
     <BackupStorageCard />
     </div>
   );

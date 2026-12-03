@@ -26,12 +26,14 @@ volume and `NodePort` service, and the panel drives the cluster through the Kube
 | | **Standard game ports** (optional): 25565, 19132, 27015… instead of 30100-30299, from a pool you define — the same port can serve one server on each machine |
 | | **Prometheus metrics** and a **Grafana dashboard**: servers (state, CPU, memory, disk, players, restarts), machines, ports, firewall |
 | Real-time console over WebSocket (ANSI colors, command history, search, log export) | Create servers from templates (owner, resources, variables, auto-start) |
-| Start / restart / stop / kill, crash detection (OOMKilled, exit codes, image errors) | Edit resources, image, startup command, suspend servers |
+| Start / restart / stop / kill, crash detection (OOMKilled, exit codes, image errors) and **crash diagnosis**: the probable cause, how to fix it and the log lines it rests on, offline | Edit resources, image, startup command, suspend servers |
 | File manager: CodeMirror editor, drag & drop upload, zip download, archive / extract | Users & roles, two-factor authentication (TOTP + recovery codes), password reset by email, editable templates with JSON import/export |
 | | **Pterodactyl / Pelican eggs**: import from a catalog of ~300 games and apps, a link or a file |
 | Backups: create, restore, download, lock, automatic rotation — on the panel's volume or **S3** (optionally encrypted) | Settings: panel name, public address, port range, timezone |
+| **Alerts on Discord and by email**: crash (with its probable cause), back online, disk almost full, attack; machines down for admins | |
 | Cron schedules: commands, power actions, backups | Global activity log |
 | **Firewall** per server: block addresses, or only let some in | **Anti-DDoS** (optional): limits per source IP on the game ports, automatic bans, "under attack" mode, packets dropped by reason, bans and global rules in *Admin* → *Firewall* |
+| | **Exposure check with tcpcat's AI**: each machine checks the others from the outside, and [tcpcat](https://tcpcat.io)'s offline AI says for each open port whether to fix it, why and how, with the evidence |
 | Validated startup variables, image selection, extra ports, sub-users with fine-grained permissions |
 | **Plugins & mods** from Modrinth: compatible results only, one-click install with dependencies, updates | |
 | **Minecraft router**: each server at `survival.mc.example.com`, standard port, no port to type | |

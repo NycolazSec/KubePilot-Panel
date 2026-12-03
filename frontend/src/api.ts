@@ -46,6 +46,31 @@ export interface Me { user: User; panelName: string; version: string; twoFactorR
 export type Status = 'offline' | 'installing' | 'starting' | 'running' | 'stopping' | 'crashed' | 'sleeping';
 export interface State { status: Status; reason?: string; startedAt?: number; restarts: number; installError?: boolean; cpu: number; memory: number }
 
+export type AlertEvent = 'crash' | 'recovered' | 'disk' | 'attack' | 'node';
+export interface AlertSettings {
+  events: AlertEvent[];
+  available: AlertEvent[];
+  webhook: string; // the webhook's id ("" = none)
+  lastError: string;
+  lastSent: number;
+  canEdit: boolean;
+  mail: boolean;
+  email: string;
+  emailed: boolean;
+  shield: boolean;
+}
+
+export interface DiagFinding { id: string; severity: 'critical' | 'warning'; title: string; cause: string; fix: string; tab?: string; evidence?: string[] }
+export interface Diagnosis {
+  status: Status;
+  reason?: string;
+  restarts: number;
+  lastExit?: { reason?: string; code: number; at?: number } | null;
+  lines: number;
+  findings: DiagFinding[];
+  at: number;
+}
+
 export interface Allocation { port: number; serverId: string; protocol: string; name: string; targetPort: number; isPrimary: boolean; notes: string; host?: boolean; node?: string }
 
 export interface Server {
@@ -87,7 +112,10 @@ export interface ShieldInfo {
   exposure?: { results: ExposureResult[]; running: boolean; requested: number };
 }
 export type ExposedKind = 'game' | 'panel' | 'sftp' | 'ssh' | 'cluster' | 'other';
-export interface ExposureResult { node: string; addr: string; from: string; at: number; probed: number; open: { port: number; kind: ExposedKind }[]; error?: string; problems: number }
+/** tcpcat's AI on one open port (`tcpcat ai explain`), in the interface's language. */
+export interface AIFinding { port: number; service?: string; verdict: 'fix' | 'review' | 'ok'; severity: 'critical' | 'high' | 'medium' | 'low' | 'info'; title: string; why?: string; fix?: string; evidence?: string[] }
+export interface ExposedPort { port: number; kind: ExposedKind; ai?: AIFinding }
+export interface ExposureResult { node: string; addr: string; from: string; at: number; probed: number; open: ExposedPort[]; error?: string; problems: number; review: number; story?: string[] }
 
 export interface Settings { panelName: string; publicHost: string; portMin: number; portMax: number; timezone: string; twoFactorPolicy: '' | 'admins' | 'everyone'; minecraftDomain: string; hostPorts?: string }
 export interface NodeInfo { name: string; ready: boolean; version: string; os: string; cpuCap: number; memCap: number; cpu: number; mem: number; pods: number; address: string }

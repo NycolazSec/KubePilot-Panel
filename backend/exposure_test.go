@@ -132,7 +132,7 @@ func TestProcNetAddr(t *testing.T) {
 
 func TestTcpcatArgsAndReport(t *testing.T) {
 	v4 := strings.Join(tcpcatArgs("198.51.100.20", []int{22, 6443}, "/tmp/r.json"), " ")
-	if v4 != "-sS -g 61999 -Pn --open -T 4 --rate 200 -p 22,6443 -j /tmp/r.json 198.51.100.20" {
+	if v4 != "-sS -g 61999 -sV -Pn --open -T 4 --rate 200 -p 22,6443 -j /tmp/r.json 198.51.100.20" {
 		t.Fatalf("IPv4: %s", v4)
 	}
 	if v6 := tcpcatArgs("2001:db8::20", []int{22}, "r"); v6[0] != "-sT" || slices.Contains(v6, "-g") {
@@ -144,6 +144,48 @@ func TestTcpcatArgsAndReport(t *testing.T) {
 	}
 	if _, err := parseTcpcatOpen([]byte("nope")); err == nil {
 		t.Fatal("garbage report")
+	}
+	if ai := strings.Join(tcpcatAIArgs("/d/r.json", "fr", "/d/ai.json"), " "); ai != "ai explain /d/r.json --lang fr --from internet -j /d/ai.json" {
+		t.Fatalf("AI: %s", ai)
+	}
+}
+
+// What `tcpcat ai explain -j` writes (tcpcat 1.11), trimmed.
+const aiSample = `{"vantage":"internet","lang":"fr","story":["198.51.100.20 : 3 ouverts.","pare-feu\u001b[31m : seuls les ports ouverts passent"],
+"findings":[
+ {"host":"198.51.100.20","port":10250,"service":{"id":"kubelet","name":"Kubelet API","source":"probe","confidence":0.8},"exposure":"private","severity":"critical","verdict":"fix",
+  "title":"Kubelet API est joignable depuis Internet","why":"Un kubelet mal configuré…","fix":"Fermez le port 10250 à Internet.","evidence":["port 10250 ouvert (SYN-ACK reçu)","a","b","c","d","e","f"]},
+ {"host":"198.51.100.20","port":22,"service":{"id":"openssh","name":"OpenSSH"},"severity":"medium","verdict":"review","title":"OpenSSH est joignable","why":"w","fix":"f","evidence":[]},
+ {"host":"198.51.100.20","port":25565,"service":{"name":"Serveur Minecraft"},"severity":"weird","verdict":"maybe","title":"Serveur Minecraft est public, c'est normal"},
+ {"host":"198.51.100.20","port":3306,"service":{"name":"MariaDB"},"severity":"high","verdict":"fix","title":"not among the open ports"}
+],"to_fix":1,"to_review":1,"ok":1,"summary":"x"}`
+
+func TestParseTcpcatAI(t *testing.T) {
+	ai, err := parseTcpcatAI([]byte(aiSample), []int{22, 10250, 25565})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ai.Findings) != 3 || ai.finding(3306) != nil {
+		t.Fatalf("only the open ports: %+v", ai.Findings)
+	}
+	k := ai.finding(10250)
+	if k == nil || k.Verdict != "fix" || k.Severity != "critical" || k.Service != "Kubelet API" || len(k.Evidence) != aiMaxEvidence {
+		t.Fatalf("kubelet: %+v", k)
+	}
+	if m := ai.finding(25565); m.Verdict != "review" || m.Severity != "info" {
+		t.Fatalf("unknown verdict and severity are made safe: %+v", m)
+	}
+	if len(ai.Story) != 2 || strings.ContainsRune(ai.Story[1], 0x1b) {
+		t.Fatalf("story without control characters: %q", ai.Story)
+	}
+	if _, err := parseTcpcatAI([]byte("nope"), nil); err == nil {
+		t.Fatal("garbage")
+	}
+	if c := clip(strings.Repeat("é", 10), 5); c != "éé…" {
+		t.Fatalf("clip on a rune boundary: %q", c)
+	}
+	if langs := aiLangs(); langs[0] != "en" || !slices.Contains(langs, "fr") {
+		t.Fatalf("langs: %v", langs)
 	}
 }
 
@@ -207,12 +249,12 @@ func TestRunAudit(t *testing.T) {
 		},
 	})
 	probed := map[string][]int{}
-	ag := &shieldAgent{cs: cs, ns: "srv", node: "node-a", probe: func(_ context.Context, addr string, ports []int) ([]int, error) {
+	ag := &shieldAgent{cs: cs, ns: "srv", node: "node-a", probe: func(_ context.Context, addr string, ports []int) (probeResult, error) {
 		probed[addr] = ports
 		if addr == "2001:db8::20" {
-			return nil, errors.New("tcpcat: no answer")
+			return probeResult{}, errors.New("tcpcat: no answer")
 		}
-		return []int{22, 9000}, nil
+		return probeResult{Open: []int{22, 9000}, AI: map[string]*aiReport{"en": {Findings: []aiFinding{{Port: 22, Verdict: "review"}}}}}, nil
 	}}
 	c := guardConfig()
 	c.Audit = 7
@@ -224,7 +266,7 @@ func TestRunAudit(t *testing.T) {
 	if _, self := probed["192.0.2.10"]; self || !slices.Contains(probed["198.51.100.20"], 9000) {
 		t.Fatalf("only the other machine, on what it listens on: %v", probed)
 	}
-	if r := rep.Results[0]; r.Node != "node-b" || r.Addr != "198.51.100.20" || fmt.Sprint(r.Open) != "[22 9000]" {
+	if r := rep.Results[0]; r.Node != "node-b" || r.Addr != "198.51.100.20" || fmt.Sprint(r.Open) != "[22 9000]" || r.AI["en"] == nil {
 		t.Fatalf("IPv4 result: %+v", r)
 	}
 	if r := rep.Results[1]; r.Error == "" || len(r.Open) != 0 {
@@ -241,7 +283,7 @@ func TestExposureView(t *testing.T) {
 		}}},
 		{Node: "node-b", Audit: &auditReport{ID: 4, Finished: 90}}, // an older request
 	}
-	views, running := app.exposure(statuses, 5, []int{6443})
+	views, running := app.exposure(statuses, 5, []int{6443}, "en")
 	if !running {
 		t.Error("node-b hasn't answered the latest request yet")
 	}
@@ -254,5 +296,18 @@ func TestExposureView(t *testing.T) {
 	}
 	if fmt.Sprint(kinds) != "map[22:ssh 443:panel 2022:sftp 6443:cluster 9000:other]" {
 		t.Fatalf("kinds: %v", kinds)
+	}
+
+	// with tcpcat's AI: its verdicts count, in the viewer's language (else English)
+	fr := &aiReport{Story: []string{"3 ouverts"}, Findings: []aiFinding{{Port: 22, Verdict: "review", Title: "SSH"}, {Port: 443, Verdict: "fix", Title: "panneau"}, {Port: 9000, Verdict: "ok", Title: "jeu"}}}
+	en := &aiReport{Story: []string{"3 open"}, Findings: []aiFinding{{Port: 22, Verdict: "review", Title: "SSH"}}}
+	statuses[0].Audit.Results[0].AI = map[string]*aiReport{"fr": fr, "en": en}
+	views, _ = app.exposure(statuses, 5, []int{6443}, "fr")
+	v := views[0]
+	if v.Story[0] != "3 ouverts" || v.Review != 1 || v.Problems != 2 { // 443 (AI: fix) + 6443 (cluster); 9000 is ok for the AI
+		t.Fatalf("with the AI: %+v", v)
+	}
+	if views, _ = app.exposure(statuses, 5, []int{6443}, "de"); views[0].Story[0] != "3 open" || views[0].Open[0].AI.Title != "SSH" {
+		t.Fatalf("fallback to English: %+v", views[0])
 	}
 }

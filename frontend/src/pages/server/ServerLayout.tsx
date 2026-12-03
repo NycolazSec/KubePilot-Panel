@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { Activity, CalendarClock, Gamepad2, Puzzle, ChevronRight, Copy, Database, Folder, History, Network as NetIcon, Settings, SquareTerminal, Users, Wrench } from 'lucide-react';
+import { Activity, Bell, CalendarClock, ChartLine, Gamepad2, Puzzle, ChevronRight, Copy, Database, Folder, History, Network as NetIcon, Settings, SquareTerminal, Users, Wrench } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useParams } from 'react-router-dom';
 import { get, Server, State } from '../../api';
@@ -7,6 +7,7 @@ import PowerButtons from '../../components/PowerButtons';
 import { Badge, ErrorBox, Loading, StatusPill, useUI } from '../../components/ui';
 import { copy, duration } from '../../lib/format';
 import TemplateIcon from '../../components/TemplateIcon';
+import { CrashBanner } from './Diagnosis';
 import { lang, t } from '../../i18n';
 
 type LineListener = (line: string | null) => void; // null = reset (history reloaded)
@@ -134,6 +135,7 @@ export default function ServerLayout() {
   const can = (p: string) => server.permissions.includes(p);
   const tabs = [
     { to: '', label: t('tab.console'), icon: SquareTerminal, perm: 'console' },
+    { to: 'stats', label: t('tab.stats'), icon: ChartLine, perm: '' },
     ...(server.features?.some((f) => f.startsWith('minecraft')) ? [{ to: 'players', label: t('tab.players'), icon: Gamepad2, perm: 'console' }] : []),
     ...(server.features?.includes('minecraft-java') ? [{ to: 'plugins', label: t('tab.plugins'), icon: Puzzle, perm: 'files' }] : []),
     { to: 'files', label: t('tab.files'), icon: Folder, perm: 'files' },
@@ -142,10 +144,11 @@ export default function ServerLayout() {
     { to: 'schedules', label: t('tab.schedules'), icon: CalendarClock, perm: 'schedules' },
     { to: 'network', label: t('tab.network'), icon: NetIcon, perm: 'network' },
     { to: 'startup', label: t('tab.startup'), icon: Wrench, perm: 'startup' },
+    { to: 'alerts', label: t('tab.alerts'), icon: Bell, perm: '' },
     { to: 'users', label: t('tab.users'), icon: Users, perm: 'users' },
     { to: 'activity', label: t('tab.activity'), icon: Activity, perm: 'activity' },
     { to: 'settings', label: t('tab.settings'), icon: Settings, perm: 'settings' },
-  ].filter((tab) => can(tab.perm));
+  ].filter((tab) => !tab.perm || can(tab.perm));
 
   const uptime = state.status === 'running' && state.startedAt ? duration(Date.now() / 1000 - state.startedAt) : null;
 
@@ -161,7 +164,7 @@ export default function ServerLayout() {
           <TemplateIcon slug={server.templateSlug} size="lg" />
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="truncate text-xl font-semibold tracking-tight">{server.name}</h1>
+              <h1 className="truncate text-2xl font-semibold tracking-tight">{server.name}</h1>
               {server.suspended ? <Badge color="red">{t('server.suspended')}</Badge> : <StatusPill status={state.status} />}
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-400">
@@ -180,16 +183,14 @@ export default function ServerLayout() {
         </div>
         {can('power') && !server.suspended && <PowerButtons id={server.id} status={state.status} />}
       </div>
-      {state.reason && state.status !== 'running' && (
-        <div className={clsx('mb-4 rounded-md border px-3 py-2 text-xs', state.status === 'crashed' ? 'border-red-500/30 bg-red-500/[.07] text-red-200' : 'border-amber-500/30 bg-amber-500/[.07] text-amber-200')}>{state.reason}</div>
-      )}
+      <CrashBanner />
       {state.installError && state.status === 'offline' && (
         <div className="mb-4 rounded-md border border-red-500/30 bg-red-500/[.07] px-3 py-2 text-xs text-red-200">{t('server.installFailed')}</div>
       )}
       <nav className="mb-5 flex gap-0.5 overflow-x-auto border-b border-ink-700">
         {tabs.map((tab) => (
           <NavLink key={tab.to} to={tab.to} end={tab.to === ''}
-            className={({ isActive }) => clsx('-mb-px flex h-10 shrink-0 items-center gap-2 border-b-2 px-3 text-[13px] font-medium transition-colors',
+            className={({ isActive }) => clsx('-mb-px flex h-10 shrink-0 items-center gap-2 border-b-2 px-2.5 text-[13px] font-medium transition-colors',
               isActive ? 'border-brand-500 text-ink-100' : 'border-transparent text-ink-400 hover:text-ink-200')}>
             <tab.icon className="h-4 w-4" /> {tab.label}
           </NavLink>

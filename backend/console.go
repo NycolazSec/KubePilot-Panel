@@ -48,6 +48,13 @@ func (a *App) hub(id string) *Hub {
 	return h
 }
 
+// peekHub: the server's console hub if somebody already opened it (nil otherwise: none is started).
+func (a *App) peekHub(id string) *Hub {
+	a.hubsMu.Lock()
+	defer a.hubsMu.Unlock()
+	return a.hubs[id]
+}
+
 func (a *App) dropHub(id string) {
 	a.hubsMu.Lock()
 	defer a.hubsMu.Unlock()

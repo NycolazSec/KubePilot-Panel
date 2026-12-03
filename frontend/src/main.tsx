@@ -2,6 +2,7 @@ import '@fontsource-variable/inter';
 import '@fontsource/jetbrains-mono/400.css';
 import '@fontsource/jetbrains-mono/600.css';
 import './index.css';
+import { applyTheme } from './lib/theme';
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import ReactDOM from 'react-dom/client';
@@ -17,6 +18,7 @@ import Dashboard from './pages/Dashboard';
 import Account from './pages/Account';
 import ServerLayout from './pages/server/ServerLayout';
 import Console from './pages/server/Console';
+import Stats from './pages/server/Stats';
 import Files from './pages/server/Files';
 import Players from './pages/server/Players';
 import Plugins from './pages/server/Plugins';
@@ -25,6 +27,7 @@ import Databases from './pages/server/Databases';
 import Schedules from './pages/server/Schedules';
 import Network from './pages/server/Network';
 import Startup from './pages/server/Startup';
+import Alerts from './pages/server/Alerts';
 import SubUsers from './pages/server/SubUsers';
 import ActivityPage from './pages/server/ActivityPage';
 import ServerSettings from './pages/server/ServerSettings';
@@ -37,6 +40,8 @@ import AdminSettings from './pages/admin/AdminSettings';
 import AdminActivity from './pages/admin/AdminActivity';
 import AdminFirewall from './pages/admin/AdminFirewall';
 import AdminNodes from './pages/admin/AdminNodes';
+
+applyTheme(); // before the first render: no flash of the wrong theme
 
 type AuthCtx = { me: Me | null; setMe: (m: Me | null) => void; refresh: () => Promise<void> };
 const Auth = createContext<AuthCtx>(null!);
@@ -94,6 +99,7 @@ function App() {
               <Route path="account" element={<Account />} />
               <Route path="server/:id" element={<ServerLayout />}>
                 <Route index element={<Console />} />
+                <Route path="stats" element={<Stats />} />
                 <Route path="players" element={<Players />} />
                 <Route path="plugins" element={<Plugins />} />
                 <Route path="files" element={<Files />} />
@@ -102,6 +108,7 @@ function App() {
                 <Route path="schedules" element={<Schedules />} />
                 <Route path="network" element={<Network />} />
                 <Route path="startup" element={<Startup />} />
+                <Route path="alerts" element={<Alerts />} />
                 <Route path="users" element={<SubUsers />} />
                 <Route path="activity" element={<ActivityPage />} />
                 <Route path="settings" element={<ServerSettings />} />

@@ -13,9 +13,9 @@ type Overview = {
 
 function Tile({ icon, label, value, sub }: { icon: React.ReactNode; label: string; value: React.ReactNode; sub?: React.ReactNode }) {
   return (
-    <div className="card px-4 py-3">
-      <div className="flex items-center gap-1.5 text-2xs font-medium uppercase tracking-wider text-ink-400 [&_svg]:h-3.5 [&_svg]:w-3.5">{icon}{label}</div>
-      <div className="mt-1 text-lg font-semibold tabular-nums tracking-tight">{value}</div>
+    <div className="card px-5 py-4">
+      <div className="flex items-center gap-1.5 text-xs font-medium text-ink-400 [&_svg]:h-3.5 [&_svg]:w-3.5">{icon}{label}</div>
+      <div className="mt-1 text-xl font-semibold tabular-nums tracking-tight">{value}</div>
       {sub && <div className="mt-0.5 text-xs text-ink-400">{sub}</div>}
     </div>
   );
