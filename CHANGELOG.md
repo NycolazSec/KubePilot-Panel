@@ -91,6 +91,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- **New interface**, drawn from the logo. The sidebar is navy, like the logo's background, in both themes. The
+  accent is the logo's violet; the dark theme's neutrals are the same navy. Inside a server, the sidebar lists the
+  server's sections in four groups (*Manage*, *Files & data*, *Configuration*, *Access & history*) instead of
+  fourteen tabs in a row. On small screens they are also a strip under the server's name. A top bar shows where
+  you are (*Servers › name › section*) and holds the account menu: account, theme, sign out, version. Admins can
+  *Create a server* from the server list. Sign-in, password reset and first setup get a split page with the
+  logo's panel. Tables, cards, buttons and dialogs share one style.
 - The firewall agent (`shield.enabled`) also gets the `NET_RAW` capability (tcpcat's probes), a 32 MiB `/tmp` and a
   192 MiB memory limit (was 96 MiB).
 - **Adding a machine takes one command**: *Admin* → *Machines* → *Add a machine* creates the k3s invitation in the
