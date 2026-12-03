@@ -2,6 +2,7 @@ import { Radar, ShieldOff, Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { get, post, put, ShieldInfo } from '../../api';
+import AIProposals from '../../components/AIProposals';
 import ExposureResults, { ExposureCounts } from '../../components/ExposureResults';
 import { Button, Card, ErrorBox, Loading, Toggle, useLoad, useUI } from '../../components/ui';
 import { t } from '../../i18n';
@@ -74,6 +75,7 @@ export default function AdminAI() {
           </>
         )}
       </Card>
+      <AIProposals data={data} reload={() => reload(true)} />
       <Card title={<span className="flex items-center gap-2"><Radar className="h-4 w-4 text-brand-300" />{t('fw.exposure')}</span>} description={t('fw.auditHint')}>
         <ExposureResults results={exposure.results} running={running} />
       </Card>

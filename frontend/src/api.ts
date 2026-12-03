@@ -110,7 +110,12 @@ export interface ShieldInfo {
   nodes?: ShieldNode[]; counters?: Record<string, number>; bans?: { ip: string; expires: number }[]; banCount?: number; since?: number; ports?: number; router?: boolean;
   guard?: { ports: number[]; machines: { name: string; addrs: string[] }[]; joinOpenUntil: number; clusterPorts: number[] };
   exposure?: { results: ExposureResult[]; running: boolean; requested: number; auto: boolean; deep: boolean; summary: ExposureSummary };
+  closed?: ClosedPort[];
 }
+/** A port of a machine closed to the Internet: only trusted addresses reach it (Admin → Firewall). */
+export interface ClosedPort { node: string; port: number; note: string; source: 'manual' | 'ai'; createdAt: number }
+/** A port tcpcat's AI would close (its draft policy doesn't allow it) or keep for trusted addresses (allowed for now). */
+export interface AIProposal { port: number; action: 'close' | 'restrict'; title?: string; closed: boolean }
 /** The latest exposure check in a few numbers (Admin → Overview, Admin → tcpcat AI). */
 export interface ExposureSummary { available?: boolean; machines?: number; fix: number; review: number; ok: number; at: number; running?: boolean; auto?: boolean; deep?: boolean }
 export type ExposedKind = 'game' | 'panel' | 'sftp' | 'ssh' | 'cluster' | 'other';
@@ -124,7 +129,7 @@ export interface AIStep { severity: AISeverity; where: string; text: string }
 export interface ExposedPort { port: number; kind: ExposedKind; ai?: AIFinding }
 export interface ExposureResult {
   node: string; addr: string; from: string; at: number; probed: number; open: ExposedPort[]; error?: string; problems: number; review: number; story?: string[];
-  deep?: boolean; profile?: string[]; good?: string[]; plan?: AIStep[];
+  deep?: boolean; profile?: string[]; good?: string[]; plan?: AIStep[]; proposals?: AIProposal[];
 }
 
 export interface Settings { panelName: string; publicHost: string; portMin: number; portMax: number; timezone: string; twoFactorPolicy: '' | 'admins' | 'everyone'; minecraftDomain: string; hostPorts?: string }

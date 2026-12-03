@@ -20,6 +20,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   describes each machine, lists what is done right and plans the fixes, most urgent first. Each port shows what the
   AI checked. A check then takes a few minutes instead of a few seconds; turned off, the quick analysis is back.
 
+- **Firewall rules proposed by tcpcat's AI, applied in one click** (*Admin* → *tcpcat AI* → *Rules proposed by the
+  AI*). After each check, the AI drafts the exposure policy of every machine (`tcpcat ai policy`). The panel lists
+  two kinds of open port: those the policy doesn't allow, *to close*, and those it allows only for now, *to keep for
+  your addresses* (SSH, an old panel's SFTP…). *Close* asks for confirmation, saying who will still get in. The
+  panel's ports, game ports and the cluster's ports are never proposed, and are refused.
+- **Ports closed to the Internet** (*Admin* → *Firewall*): close a TCP port on one machine, by hand or from a
+  proposal. Only the machines of the cluster, the private networks and the global Allow rules reach it (over IPv6,
+  only the machines). Packets are dropped before the service and counted (*Closed ports*). SSH can be closed only
+  once a global Allow rule exists, so an administrator can't lock themselves out. Reopen in one click.
+
 - **Move a server to another machine in one click** (*Admin* → *Servers* → ⇄, with several machines). The page
   lists the machines with their free memory and why one can't take the server. The server stops, and a new volume
   is created on the target machine. Its files are streamed there by the node agents, with owners, modes, times and

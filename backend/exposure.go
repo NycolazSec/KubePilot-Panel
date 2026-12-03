@@ -225,6 +225,8 @@ type exposureView struct {
 	Profile  []string      `json:"profile,omitempty"` // what the machine is, as the AI understands it
 	Good     []string      `json:"good,omitempty"`    // what is done right
 	Plan     []aiStep      `json:"plan,omitempty"`    // what to do, in order
+	// what the AI's draft policy would close, or keep for trusted addresses (closedports.go)
+	Proposals []aiProposal `json:"proposals,omitempty"`
 }
 
 // portKind says what an open port is, from what the panel knows it runs.
@@ -246,6 +248,7 @@ func portKind(p int, game map[int]bool, sftp int, guard map[int]bool) string {
 
 // exposure gathers the latest audit every agent ran, with each open port explained.
 func (a *App) exposure(statuses []shieldNodeStatus, requested int64, guard []int, lang string) (views []exposureView, running bool) {
+	closed, _ := a.db.ClosedPorts()
 	game := map[int]bool{}
 	if allocs, err := a.db.Allocations(""); err == nil {
 		for _, al := range allocs {
@@ -286,6 +289,7 @@ func (a *App) exposure(statuses []shieldNodeStatus, requested int64, guard []int
 				}
 				v.Open = append(v.Open, ep)
 			}
+			v.Proposals = proposals(res.Node, res.Policy, v.Open, closed)
 			views = append(views, v)
 		}
 	}
@@ -315,7 +319,8 @@ type auditResult struct {
 	Probed int                  `json:"probed"`
 	Open   []int                `json:"open"`
 	Error  string               `json:"error,omitempty"`
-	AI     map[string]*aiReport `json:"ai,omitempty"` // by language; nil when tcpcat's AI didn't answer
+	AI     map[string]*aiReport `json:"ai,omitempty"`     // by language; nil when tcpcat's AI didn't answer
+	Policy *aiPolicy            `json:"policy,omitempty"` // tcpcat's draft exposure policy (closedports.go)
 }
 
 // aiIn: the AI's report in a language, else in English.
@@ -328,8 +333,9 @@ func (r auditResult) aiIn(lang string) *aiReport {
 
 // probeResult: what a probe found on one address.
 type probeResult struct {
-	Open []int
-	AI   map[string]*aiReport
+	Open   []int
+	AI     map[string]*aiReport
+	Policy *aiPolicy
 }
 
 // aiReport: tcpcat's AI on one scanned address (`tcpcat ai explain -j`), trimmed to what the panel shows.
@@ -688,6 +694,7 @@ func runTcpcat(ctx context.Context, addr string, ports []int, deep bool) (probeR
 		}
 		res.AI[lang] = ai
 	}
+	res.Policy = runPolicy(ctx, dir, report)
 	return res, nil
 }
 
@@ -746,7 +753,7 @@ func (ag *shieldAgent) runAudit(ctx context.Context, c *ShieldConfig) {
 			if pr, err := probe(ctx, addr, ports, c.AuditDeep); err != nil {
 				res.Error = err.Error()
 			} else {
-				res.Open, res.AI = pr.Open, pr.AI
+				res.Open, res.AI, res.Policy = pr.Open, pr.AI, pr.Policy
 			}
 			results = append(results, res)
 		}

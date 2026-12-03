@@ -432,5 +432,14 @@
   "tcpcat's AI found a port to close": "L'IA de tcpcat a trouvé un port à fermer",
   "tcpcat's AI found %d ports to close": "L'IA de tcpcat a trouvé %d ports à fermer",
   "Open tcpcat's AI": "Ouvrir l'IA de tcpcat",
-  "Say whether the check runs by itself (auto) or deep (deep): true or false": "Indique si le contrôle tourne tout seul (auto) ou en profondeur (deep) : true ou false"
+  "Say whether the check runs by itself (auto) or deep (deep): true or false": "Indique si le contrôle tourne tout seul (auto) ou en profondeur (deep) : true ou false",
+  "At most %d closed ports": "%d ports fermés au maximum",
+  "Unknown machine": "Machine inconnue",
+  "Add your IP as a global Allow rule first: SSH would only answer the machines of the cluster": "Ajoutez d'abord votre IP en règle globale « Autoriser » : SSH ne répondrait plus qu'aux machines du cluster",
+  "Port %d is already closed on %s": "Le port %d est déjà fermé sur %s",
+  "The panel and the websites answer on 80 and 443": "Le panel et les sites web répondent sur 80 et 443",
+  "The panel's SFTP answers on this port": "Le SFTP du panel répond sur ce port",
+  "This is one of the cluster's ports: the cluster port guard closes it (Admin → Firewall)": "C'est un des ports du cluster : la protection des ports du cluster le ferme (Admin → Pare-feu)",
+  "The Minecraft router answers on this port": "Le routeur Minecraft répond sur ce port",
+  "A game server uses this port": "Un serveur de jeu utilise ce port"
 }
