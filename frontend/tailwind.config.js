@@ -18,9 +18,9 @@ export default {
       colors: {
         // neutrals: 950/900 backgrounds, 850 cards, 800 raised, 750 hover, 700/600 borders, 500-100 text
         ink: Object.fromEntries([950, 900, 850, 800, 750, 700, 600, 500, 400, 300, 200, 100].map((n) => [n, v(`ink-${n}`)])),
-        // the one accent, from the logo (#6d5df6 between its violet and its blue)
+        // the one accent, from the logo
         brand: themed('brand', {
-          50: '#f3f1ff', 100: '#e8e4ff', 500: '#6d5df6', 600: '#5b4bea', 700: '#4a3bd0', 800: '#3b2fa6',
+          50: '#f2f0ff', 100: '#e6e3ff', 500: '#7a6bf1', 600: '#6656e3', 700: '#5546c4', 800: '#43389b',
         }),
         sky2: { 400: v('sky2-400'), 500: '#3b82f6' },
         red: themed('red', colors.red),

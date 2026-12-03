@@ -165,13 +165,13 @@ export default function ServerLayout() {
   const base = `/server/${id}`;
   const sideNav = slot && createPortal(
     <nav className="space-y-4">
-      <Link to="/" className="-mb-1 flex h-8 items-center gap-2 rounded-md px-3 text-[13px] text-white/50 transition-colors hover:text-white"><ArrowLeft className="h-4 w-4" />{t('server.allServers')}</Link>
+      <Link to="/" className="-mb-1 flex h-8 items-center gap-2 rounded-lg px-2.5 text-[13px] text-ink-400 transition-colors hover:text-ink-100"><ArrowLeft className="h-4 w-4" />{t('server.allServers')}</Link>
       {server && state && (
-        <div className="flex items-center gap-3 rounded-lg border border-white/[.08] bg-white/[.03] px-3 py-2">
-          <TemplateIcon slug={server.templateSlug} size="sm" tone="nav" />
+        <div className="flex items-center gap-2.5 rounded-lg border border-ink-700 bg-ink-850 px-2.5 py-2 shadow-card">
+          <TemplateIcon slug={server.templateSlug} size="sm" />
           <div className="min-w-0 leading-tight">
-            <p className="truncate text-[13px] font-semibold text-white">{server.name}</p>
-            <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-white/50"><StatusDot status={server.suspended ? 'crashed' : state.status} className="!h-1.5 !w-1.5" />{server.suspended ? t('server.suspended') : statusLabel[state.status]}</p>
+            <p className="truncate text-[13px] font-medium text-ink-100">{server.name}</p>
+            <p className="mt-0.5 flex items-center gap-1.5 text-2xs text-ink-400"><StatusDot status={server.suspended ? 'crashed' : state.status} className="!h-1.5 !w-1.5" />{server.suspended ? t('server.suspended') : statusLabel[state.status]}</p>
           </div>
         </div>
       )}
@@ -195,12 +195,12 @@ export default function ServerLayout() {
   return (
     <ServerCtx.Provider value={{ server, reload, state, disk, bus, connected, send, can }}>
       {sideNav}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3.5">
           <TemplateIcon slug={server.templateSlug} size="lg" />
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="truncate text-[22px] font-semibold leading-tight tracking-tight">{server.name}</h1>
+              <h1 className="truncate text-2xl font-semibold tracking-tight">{server.name}</h1>
               {server.suspended ? <Badge color="red">{t('server.suspended')}</Badge> : <StatusPill status={state.status} />}
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-400">
@@ -224,10 +224,10 @@ export default function ServerLayout() {
         <div className="mb-4 rounded-md border border-red-500/30 bg-red-500/[.07] px-3 py-2 text-xs text-red-200">{t('server.installFailed')}</div>
       )}
       {/* small screens: the sections as a strip (the sidebar is folded away) */}
-      <nav className="-mx-4 mb-5 flex gap-1 overflow-x-auto border-b border-ink-700 px-4 sm:-mx-6 sm:px-6 lg:hidden">
+      <nav className="mb-5 flex gap-0.5 overflow-x-auto border-b border-ink-700 lg:hidden">
         {tabs.map((tab) => (
           <NavLink key={tab.to} to={tab.to} end={tab.to === ''}
-            className={({ isActive }) => clsx('-mb-px flex h-10 shrink-0 items-center gap-2 border-b-2 px-2 text-[13px] font-medium transition-colors',
+            className={({ isActive }) => clsx('-mb-px flex h-10 shrink-0 items-center gap-2 border-b-2 px-2.5 text-[13px] font-medium transition-colors',
               isActive ? 'border-brand-500 text-ink-100' : 'border-transparent text-ink-400 hover:text-ink-200')}>
             <tab.icon className="h-4 w-4" /> {tab.label}
           </NavLink>

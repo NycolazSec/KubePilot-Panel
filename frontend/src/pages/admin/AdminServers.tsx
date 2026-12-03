@@ -167,7 +167,7 @@ export default function AdminServers() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead><tr className="border-b border-ink-700">
-                <th className="th">{t('adminServers.server')}</th><th className="th">{t('adminServers.owner')}</th><th className="th">{t('overview.state')}</th><th className="th">{t('adminServers.resources')}</th>{several && <th className="th">{t('adminServers.node')}</th>}<th className="th">{t('common.address')}</th><th className="th w-40" />
+                <th className="th">{t('adminServers.server')}</th><th className="th">{t('adminServers.owner')}</th><th className="th">{t('overview.state')}</th><th className="th">{t('adminServers.resources')}</th>{several && <th className="th">{t('adminServers.node')}</th>}<th className="th">{t('common.address')}</th><th className="w-40" />
               </tr></thead>
               <tbody>
                 {list.map((s) => (
@@ -175,8 +175,8 @@ export default function AdminServers() {
                     <td className="px-4 py-3"><div className="flex items-center gap-2.5"><TemplateIcon slug={s.templateSlug} size="sm" /><div><div className="font-medium">{s.name}</div><div className="font-mono text-xs text-ink-500">#{s.id} · {s.template}</div></div></div></td>
                     <td className="px-4 py-3 text-ink-300">{s.owner}</td>
                     <td className="px-4 py-3">{s.suspended ? <span className="text-xs text-red-300">{t('server.suspended')}</span> : <StatusPill status={s.state.status} />}</td>
-                    <td className="whitespace-nowrap px-4 py-3 text-xs text-ink-400">{mb(s.memory)} · {cpuLabel(s.cpu)} · {bytes(s.diskUsed, 0)} / {mb(s.disk)}</td>
-                    {several && <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-ink-300">{s.nodeName || '—'}</td>}
+                    <td className="px-4 py-3 text-xs text-ink-400">{mb(s.memory)} · {cpuLabel(s.cpu)} · {bytes(s.diskUsed, 0)} / {mb(s.disk)}</td>
+                    {several && <td className="px-4 py-3 font-mono text-xs text-ink-300">{s.nodeName || '—'}</td>}
                     <td className="px-4 py-3 font-mono text-xs text-ink-300">{s.address || '—'}</td>
                     <td className="px-4 py-2"><div className="flex justify-end gap-1">
                       <Link to={`/server/${s.id}`} title={t('common.open')} className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink-300 hover:bg-ink-700 hover:text-ink-100"><ExternalLink className="h-4 w-4" /></Link>
