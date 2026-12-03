@@ -1,10 +1,11 @@
-import { Boxes, ExternalLink, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { ArrowRightLeft, Boxes, ExternalLink, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { del, get, NodesInfo, NodeView, post, put, Server, Settings, sortTemplates, Template, User } from '../../api';
 import { Button, Card, Empty, ErrorBox, Field, IconButton, Loading, Modal, StatusPill, Toggle, useLoad, useUI } from '../../components/ui';
 import { bytes, cpuLabel, mb } from '../../lib/format';
 import TemplateIcon from '../../components/TemplateIcon';
+import TransferModal from '../../components/TransferModal';
 import { t, tx } from '../../i18n';
 
 type Form = {
@@ -117,6 +118,7 @@ export default function AdminServers() {
   const [form, setForm] = useState<Form | null>(null);
   const [busy, setBusy] = useState(false);
   const [q, setQ] = useState('');
+  const [moving, setMoving] = useState<Server | null>(null);
 
   const list = useMemo(() => (servers.data || []).filter((s) => `${s.name} ${s.owner} ${s.template} ${s.id}`.toLowerCase().includes(q.toLowerCase())), [servers.data, q]);
 
@@ -160,7 +162,7 @@ export default function AdminServers() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead><tr className="border-b border-ink-700">
-                <th className="th">{t('adminServers.server')}</th><th className="th">{t('adminServers.owner')}</th><th className="th">{t('overview.state')}</th><th className="th">{t('adminServers.resources')}</th>{several && <th className="th">{t('adminServers.node')}</th>}<th className="th">{t('common.address')}</th><th className="w-32" />
+                <th className="th">{t('adminServers.server')}</th><th className="th">{t('adminServers.owner')}</th><th className="th">{t('overview.state')}</th><th className="th">{t('adminServers.resources')}</th>{several && <th className="th">{t('adminServers.node')}</th>}<th className="th">{t('common.address')}</th><th className="w-40" />
               </tr></thead>
               <tbody>
                 {list.map((s) => (
@@ -174,6 +176,7 @@ export default function AdminServers() {
                     <td className="px-4 py-2"><div className="flex justify-end gap-1">
                       <Link to={`/server/${s.id}`} title={t('common.open')} className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink-300 hover:bg-ink-700 hover:text-ink-100"><ExternalLink className="h-4 w-4" /></Link>
                       <IconButton title={t('common.edit')} onClick={() => openEdit(s)}><Pencil className="h-4 w-4" /></IconButton>
+                      {several && <IconButton title={t('transfer.action')} onClick={() => setMoving(s)}><ArrowRightLeft className="h-4 w-4" /></IconButton>}
                       <IconButton title={t('common.delete')} className="hover:!text-red-300" onClick={() => remove(s)}><Trash2 className="h-4 w-4" /></IconButton>
                     </div></td>
                   </tr>
@@ -187,6 +190,7 @@ export default function AdminServers() {
         footer={<><Button variant="ghost" onClick={() => setForm(null)}>{t('common.cancel')}</Button><Button variant="primary" loading={busy} onClick={save}>{form?.id ? t('common.save') : t('adminServers.createInstall')}</Button></>}>
         {form && users.data && templates.data && <ServerForm form={form} setForm={setForm} users={users.data} templates={templates.data} nodes={nodes.data || []} hostPorts={settings.data?.hostPorts || ''} />}
       </Modal>
+      <TransferModal server={moving} onClose={() => setMoving(null)} onDone={() => { servers.reload(true); nodes.reload(true); }} />
     </>
   );
 }

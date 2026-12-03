@@ -22,6 +22,7 @@ volume and `NodePort` service, and the panel drives the cluster through the Kube
 |---|---|
 | Live dashboard: status, CPU, RAM, disk, one-click address copy | Cluster overview: nodes, CPU/RAM usage, ports, disk, backups |
 | | **Several machines**: add one with two commands, new servers go where there is room (or where you choose), each machine with its own public address |
+| | **Move a server to another machine** in one click: files copied and verified end to end, the old copy deleted only after the switch |
 | | **Standard game ports** (optional): 25565, 19132, 27015… instead of 30100-30299, from a pool you define — the same port can serve one server on each machine |
 | | **Prometheus metrics** and a **Grafana dashboard**: servers (state, CPU, memory, disk, players, restarts), machines, ports, firewall |
 | Real-time console over WebSocket (ANSI colors, command history, search, log export) | Create servers from templates (owner, resources, variables, auto-start) |

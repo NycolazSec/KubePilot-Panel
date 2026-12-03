@@ -8,6 +8,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- **Move a server to another machine in one click** (*Admin* → *Servers* → ⇄, with several machines). The page
+  lists the machines with their free memory and why one can't take the server. The server stops, and a new volume
+  is created on the target machine. Its files are streamed there by the node agents, with owners, modes, times and
+  links kept, then verified end to end: counts and a SHA-256 of every path and byte. Only then does the server
+  switch to its new volume (and its standard ports, taken again there), and it starts again if it was running. The
+  old volume is deleted last. Any failure before the switch leaves the server where it was, with its files
+  untouched. Progress is shown live and in the console. Volumes left by a transfer the panel's restart cut short
+  are cleaned up at start.
+
 - **Cluster ports closed to the Internet** (*Admin* → *Firewall* → *Exposure*, off by default, with the firewall
   agents): Kubernetes listens on every address of every machine — the API (6443), the kubelet (10250), k3s' image
   mirror (5001), etcd (2379-2380) and kube-proxy's health checks — and only the machines of the cluster need them.

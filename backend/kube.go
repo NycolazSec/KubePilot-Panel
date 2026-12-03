@@ -55,6 +55,24 @@ var ErrNoVolume = errors.New("The server's volume doesn't exist yet (installatio
 
 func stsName(id string) string { return "srv-" + id }
 func pvcName(id string) string { return "srv-" + id + "-data" }
+
+// claimName: the claim of a server's volume — srv-<id>-data, or the one a transfer moved it to.
+func claimName(s *Server) string {
+	if s.Volume != "" {
+		return s.Volume
+	}
+	return pvcName(s.ID)
+}
+
+// claim: the claim of a server's volume, by id (claimOf reads it from the database).
+func (k *Kube) claim(id string) string {
+	if k.claimOf != nil {
+		if c := k.claimOf(id); c != "" {
+			return c
+		}
+	}
+	return pvcName(id)
+}
 func podName(id string) string { return "srv-" + id + "-0" }
 
 // PodIP returns the cluster IP of a server's running pod ("" if none).
@@ -91,7 +109,8 @@ type Kube struct {
 	nodeName    string    // the panel's node: its volumes are mounted, the others' are reached through their agent
 	nodes       *nodePool // nil: node agents turned off
 	nodeCache   nodeCache
-	onPodChange func() // called when a pod of the servers' namespace changes (set before start)
+	onPodChange func()                 // called when a pod of the servers' namespace changes (set before start)
+	claimOf     func(id string) string // the claim of a server's volume when it isn't srv-<id>-data (set before start)
 
 	mu      sync.RWMutex
 	metrics map[string]Usage
@@ -540,7 +559,7 @@ func (sp Spec) podTemplate() corev1.PodTemplateSpec {
 			SecurityContext:               psc,
 			Containers:                    []corev1.Container{c},
 			Volumes: []corev1.Volume{
-				{Name: "data", VolumeSource: corev1.VolumeSource{PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{ClaimName: pvcName(s.ID)}}},
+				{Name: "data", VolumeSource: corev1.VolumeSource{PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{ClaimName: claimName(s)}}},
 				{Name: "tmp", VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{SizeLimit: &tmpLimit}}},
 			},
 		},
@@ -561,14 +580,14 @@ func onNode(node string) *corev1.Affinity {
 
 func (k *Kube) EnsurePVC(ctx context.Context, s *Server) error {
 	api := k.cs.CoreV1().PersistentVolumeClaims(k.ns)
-	if _, err := api.Get(ctx, pvcName(s.ID), metav1.GetOptions{}); err == nil {
+	if _, err := api.Get(ctx, claimName(s), metav1.GetOptions{}); err == nil {
 		return nil
 	} else if !apierrors.IsNotFound(err) {
 		return err
 	}
 	sc := k.storageClass
 	pvc := &corev1.PersistentVolumeClaim{
-		ObjectMeta: metav1.ObjectMeta{Name: pvcName(s.ID), Labels: srvLabels(s.ID, "data")},
+		ObjectMeta: metav1.ObjectMeta{Name: claimName(s), Labels: srvLabels(s.ID, "data")},
 		Spec: corev1.PersistentVolumeClaimSpec{
 			AccessModes:      []corev1.PersistentVolumeAccessMode{corev1.ReadWriteOnce},
 			StorageClassName: &sc,
@@ -790,7 +809,7 @@ func (k *Kube) RunInstall(ctx context.Context, sp Spec) error {
 						VolumeMounts: []corev1.VolumeMount{{Name: "data", MountPath: mount}, {Name: "tmp", MountPath: "/tmp"}},
 					}},
 					Volumes: []corev1.Volume{
-						{Name: "data", VolumeSource: corev1.VolumeSource{PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{ClaimName: pvcName(s.ID)}}},
+						{Name: "data", VolumeSource: corev1.VolumeSource{PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{ClaimName: claimName(s)}}},
 						{Name: "tmp", VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{SizeLimit: &tmpLimit}}},
 					},
 				},
@@ -815,7 +834,9 @@ func (k *Kube) DeleteServer(ctx context.Context, id string) error {
 	ignore(k.cs.BatchV1().Jobs(k.ns).DeleteCollection(ctx, metav1.DeleteOptions{PropagationPolicy: &bg}, metav1.ListOptions{LabelSelector: sel}))
 	zero := int64(0)
 	ignore(k.cs.CoreV1().Pods(k.ns).DeleteCollection(ctx, metav1.DeleteOptions{GracePeriodSeconds: &zero}, metav1.ListOptions{LabelSelector: sel}))
-	ignore(k.cs.CoreV1().PersistentVolumeClaims(k.ns).Delete(ctx, pvcName(id), metav1.DeleteOptions{}))
+	ignore(k.cs.CoreV1().PersistentVolumeClaims(k.ns).Delete(ctx, k.claim(id), metav1.DeleteOptions{}))
+	// and a transfer's volumes, if one was cut short
+	ignore(k.cs.CoreV1().PersistentVolumeClaims(k.ns).DeleteCollection(ctx, metav1.DeleteOptions{}, metav1.ListOptions{LabelSelector: sel}))
 	k.mu.Lock()
 	delete(k.vols, id)
 	k.mu.Unlock()
@@ -846,18 +867,33 @@ func (k *Kube) UsedNodePorts(ctx context.Context) (map[int]bool, error) {
 
 // VolRef is where a server's volume lives.
 type VolRef struct {
-	Node string // node holding it ("" when the volume doesn't say: treated as the panel's node)
-	Path string // folder on that node
+	Node  string // node holding it ("" when the volume doesn't say: treated as the panel's node)
+	Path  string // folder on that node
+	Claim string // its claim
 }
 
 func (k *Kube) Volume(ctx context.Context, id string) (VolRef, error) {
+	claim := k.claim(id)
 	k.mu.RLock()
 	ref, ok := k.vols[id]
 	k.mu.RUnlock()
-	if ok {
+	if ok && ref.Claim == claim {
 		return ref, nil
 	}
-	pvc, err := k.cs.CoreV1().PersistentVolumeClaims(k.ns).Get(ctx, pvcName(id), metav1.GetOptions{})
+	ref, err := k.claimVolume(ctx, claim)
+	if err != nil {
+		return ref, err
+	}
+	k.mu.Lock()
+	k.vols[id] = ref
+	k.mu.Unlock()
+	return ref, nil
+}
+
+// claimVolume: where the volume of a claim is (its node and folder).
+func (k *Kube) claimVolume(ctx context.Context, claim string) (VolRef, error) {
+	var ref VolRef
+	pvc, err := k.cs.CoreV1().PersistentVolumeClaims(k.ns).Get(ctx, claim, metav1.GetOptions{})
 	if err != nil {
 		if apierrors.IsNotFound(err) {
 			return ref, ErrNoVolume
@@ -884,11 +920,7 @@ func (k *Kube) Volume(ctx context.Context, id string) (VolRef, error) {
 	if filepath.Dir(p) != k.storageRoot {
 		return ref, errCode(500, "Unexpected volume path: %s", p)
 	}
-	ref = VolRef{Node: pvNode(pv), Path: p}
-	k.mu.Lock()
-	k.vols[id] = ref
-	k.mu.Unlock()
-	return ref, nil
+	return VolRef{Node: pvNode(pv), Path: p, Claim: claim}, nil
 }
 
 // pvNode is the node a local volume is bound to (its required node affinity).

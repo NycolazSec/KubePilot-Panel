@@ -97,6 +97,11 @@ export interface NodeView extends NodeInfo {
 }
 export interface NodesInfo { nodes: NodeView[]; agents: boolean }
 
+export interface TransferNode { name: string; current: boolean; free: number; servers: number; problem?: string }
+export type TransferPhase = 'stopping' | 'preparing' | 'copying' | 'switching' | 'starting' | 'done' | 'failed';
+export interface TransferState { server: string; from: string; to: string; phase: TransferPhase; done: number; total: number; files?: number; error?: string; started: number; ended?: number }
+export interface TransferInfo { from: string; nodes: TransferNode[]; state: TransferState | null; hostPorts: boolean }
+
 const templateOrder = ['minecraft-java', 'minecraft-bedrock', 'nodejs', 'python'];
 export function sortTemplates<T extends { slug: string; name: string }>(list: T[]): T[] {
   const rank = (t: T) => { const i = templateOrder.indexOf(t.slug); return i === -1 ? (t.slug === 'custom' ? 99 : 50) : i; };

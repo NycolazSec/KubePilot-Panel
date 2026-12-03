@@ -151,6 +151,9 @@ func openDB(path string) (*DB, error) {
 	if err := db.addColumn("servers", "host_ports", "INTEGER NOT NULL DEFAULT 0"); err != nil {
 		return nil, err
 	}
+	if err := db.addColumn("servers", "volume", "TEXT NOT NULL DEFAULT ''"); err != nil {
+		return nil, err
+	}
 	if err := db.migrateAllocations(); err != nil {
 		return nil, err
 	}
@@ -588,15 +591,16 @@ type Server struct {
 	Asleep          bool              `json:"asleep"`       // stopped by auto-sleep: the next player connection wakes it up
 	Node            string            `json:"node"`         // node it was placed on ("" = wherever its volume is: single-node clusters, older servers)
 	HostPorts       bool              `json:"hostPorts"`    // standard ports (host ports on its node) instead of NodePorts
+	Volume          string            `json:"-"`            // the claim of its volume ("" = srv-<id>-data; another one after a transfer)
 }
 
-const serverCols = `id, name, description, owner_id, template_id, image, startup, env, memory_mb, cpu_millis, disk_mb, backup_limit, allocation_limit, suspended, created_at, hostname, internal_only, database_limit, auto_sleep, asleep, node, host_ports`
+const serverCols = `id, name, description, owner_id, template_id, image, startup, env, memory_mb, cpu_millis, disk_mb, backup_limit, allocation_limit, suspended, created_at, hostname, internal_only, database_limit, auto_sleep, asleep, node, host_ports, volume`
 
 func scanServer(row interface{ Scan(...any) error }) (*Server, error) {
 	s := &Server{}
 	var env string
 	if err := row.Scan(&s.ID, &s.Name, &s.Description, &s.OwnerID, &s.TemplateID, &s.Image, &s.Startup, &env,
-		&s.MemoryMB, &s.CPUMillis, &s.DiskMB, &s.BackupLimit, &s.AllocationLimit, &s.Suspended, &s.CreatedAt, &s.Hostname, &s.InternalOnly, &s.DatabaseLimit, &s.AutoSleep, &s.Asleep, &s.Node, &s.HostPorts); err != nil {
+		&s.MemoryMB, &s.CPUMillis, &s.DiskMB, &s.BackupLimit, &s.AllocationLimit, &s.Suspended, &s.CreatedAt, &s.Hostname, &s.InternalOnly, &s.DatabaseLimit, &s.AutoSleep, &s.Asleep, &s.Node, &s.HostPorts, &s.Volume); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrNotFound
 		}
@@ -638,10 +642,16 @@ func (db *DB) ServersForUser(uid int64) ([]*Server, error) {
 
 func (db *DB) InsertServer(s *Server) error {
 	env, _ := json.Marshal(s.Env)
-	_, err := db.Exec(`INSERT INTO servers(`+serverCols+`) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+	_, err := db.Exec(`INSERT INTO servers(`+serverCols+`) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		s.ID, s.Name, s.Description, s.OwnerID, s.TemplateID, s.Image, s.Startup, string(env),
 		s.MemoryMB, s.CPUMillis, s.DiskMB, s.BackupLimit, s.AllocationLimit, s.Suspended, s.CreatedAt, s.Hostname, s.InternalOnly, s.DatabaseLimit,
-		s.AutoSleep, s.Asleep, s.Node, s.HostPorts)
+		s.AutoSleep, s.Asleep, s.Node, s.HostPorts, s.Volume)
+	return err
+}
+
+// SetPlacement moves a server to a node and a volume (a transfer). Kept out of UpdateServer, like SetAsleep.
+func (db *DB) SetPlacement(id, node, volume string) error {
+	_, err := db.Exec(`UPDATE servers SET node=?, volume=? WHERE id=?`, node, volume, id)
 	return err
 }
 
