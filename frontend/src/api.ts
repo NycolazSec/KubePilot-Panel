@@ -109,15 +109,23 @@ export interface ShieldInfo {
   effective: { tcpRate: number; conns: number; udpRate: number; banMinutes: number };
   nodes?: ShieldNode[]; counters?: Record<string, number>; bans?: { ip: string; expires: number }[]; banCount?: number; since?: number; ports?: number; router?: boolean;
   guard?: { ports: number[]; machines: { name: string; addrs: string[] }[]; joinOpenUntil: number; clusterPorts: number[] };
-  exposure?: { results: ExposureResult[]; running: boolean; requested: number; auto: boolean; summary: ExposureSummary };
+  exposure?: { results: ExposureResult[]; running: boolean; requested: number; auto: boolean; deep: boolean; summary: ExposureSummary };
 }
 /** The latest exposure check in a few numbers (Admin → Overview, Admin → tcpcat AI). */
-export interface ExposureSummary { available?: boolean; machines?: number; fix: number; review: number; ok: number; at: number; running?: boolean; auto?: boolean }
+export interface ExposureSummary { available?: boolean; machines?: number; fix: number; review: number; ok: number; at: number; running?: boolean; auto?: boolean; deep?: boolean }
 export type ExposedKind = 'game' | 'panel' | 'sftp' | 'ssh' | 'cluster' | 'other';
 /** tcpcat's AI on one open port (`tcpcat ai explain`), in the interface's language. */
-export interface AIFinding { port: number; service?: string; verdict: 'fix' | 'review' | 'ok'; severity: 'critical' | 'high' | 'medium' | 'low' | 'info'; title: string; why?: string; fix?: string; evidence?: string[] }
+export type AISeverity = 'critical' | 'high' | 'medium' | 'low' | 'info';
+export interface AIFinding { port: number; service?: string; verdict: 'fix' | 'review' | 'ok'; severity: AISeverity; title: string; why?: string; fix?: string; evidence?: string[]; checks?: AICheck[] }
+/** What the AI's follow-up probes found on a port (deep analysis). */
+export interface AICheck { kind: 'ok' | 'note' | 'warn' | 'bad'; text: string }
+/** One step of the AI's plan (deep analysis), most urgent first. */
+export interface AIStep { severity: AISeverity; where: string; text: string }
 export interface ExposedPort { port: number; kind: ExposedKind; ai?: AIFinding }
-export interface ExposureResult { node: string; addr: string; from: string; at: number; probed: number; open: ExposedPort[]; error?: string; problems: number; review: number; story?: string[] }
+export interface ExposureResult {
+  node: string; addr: string; from: string; at: number; probed: number; open: ExposedPort[]; error?: string; problems: number; review: number; story?: string[];
+  deep?: boolean; profile?: string[]; good?: string[]; plan?: AIStep[];
+}
 
 export interface Settings { panelName: string; publicHost: string; portMin: number; portMax: number; timezone: string; twoFactorPolicy: '' | 'admins' | 'everyone'; minecraftDomain: string; hostPorts?: string }
 export interface NodeInfo { name: string; ready: boolean; version: string; os: string; cpuCap: number; memCap: number; cpu: number; mem: number; pods: number; address: string }

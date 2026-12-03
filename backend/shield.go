@@ -237,11 +237,12 @@ type ShieldConfig struct {
 	Allow      []string        `json:"allow"` // never filtered
 	Deny       []string        `json:"deny"`  // always blocked
 	Servers    []ShieldServer  `json:"servers"`
-	Actions    []ShieldAction  `json:"actions"`  // manual bans and unbans, applied once by each agent
-	Forwards   []ShieldForward `json:"forwards"` // standard ports: node port → the server's pod on that node
-	Guard      []int           `json:"guard"`    // the cluster's own ports, open only to the nodes (empty: no guard)
-	Nodes      []ClusterNode   `json:"nodes"`    // every machine and its addresses (allowed on the guard ports; audited)
-	Audit      int64           `json:"audit"`    // exposure audit requested at that time (0: none); each agent runs it once
+	Actions    []ShieldAction  `json:"actions"`             // manual bans and unbans, applied once by each agent
+	Forwards   []ShieldForward `json:"forwards"`            // standard ports: node port → the server's pod on that node
+	Guard      []int           `json:"guard"`               // the cluster's own ports, open only to the nodes (empty: no guard)
+	Nodes      []ClusterNode   `json:"nodes"`               // every machine and its addresses (allowed on the guard ports; audited)
+	Audit      int64           `json:"audit"`               // exposure audit requested at that time (0: none); each agent runs it once
+	AuditDeep  bool            `json:"auditDeep,omitempty"` // tcpcat's AI takes its time: follow-up probes, profile, plan
 }
 
 // ShieldForward sends a standard port of a node to the pod of its server (DNAT, players' addresses kept): game pods
@@ -653,6 +654,7 @@ type shieldState struct {
 	last    string
 	kick    chan struct{}
 	audit   int64 // exposure audit requested (UnixMilli), 0: none
+	deep    bool  // that audit is a deep one (tcpcat ai explain --deep)
 }
 
 func (a *App) shieldChanged() {
@@ -758,7 +760,7 @@ func (a *App) publishShield(ctx context.Context) error {
 	c.Nodes = a.clusterNodeList(ctx)
 	c.Guard = a.guardPorts(ctx, st, c.Nodes)
 	a.shield.mu.Lock()
-	c.Audit = a.shield.audit
+	c.Audit, c.AuditDeep = a.shield.audit, a.shield.deep
 	a.shield.mu.Unlock()
 	c.seal()
 	b, _ := json.Marshal(c)
@@ -918,7 +920,7 @@ func (a *App) handleAdminShield(w http.ResponseWriter, r *http.Request, u *User)
 			machines = []ClusterNode{}
 		}
 		out["guard"] = map[string]any{"ports": guard, "machines": machines, "joinOpenUntil": joinUntil, "clusterPorts": clusterPorts}
-		out["exposure"] = map[string]any{"results": views, "running": running, "requested": requested, "auto": a.db.exposureAuto(),
+		out["exposure"] = map[string]any{"results": views, "running": running, "requested": requested, "auto": a.db.exposureAuto(), "deep": a.db.exposureDeep(),
 			"summary": summarize(views)}
 	}
 	writeJSON(w, 200, out)

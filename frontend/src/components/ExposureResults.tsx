@@ -1,6 +1,6 @@
-import { ChevronRight, Radar, Sparkles } from 'lucide-react';
+import { AlertTriangle, Check, ChevronRight, Info, ListOrdered, Radar, ScanSearch, Sparkles, X } from 'lucide-react';
 import { useState } from 'react';
-import { AIFinding, ExposedKind, ExposedPort, ExposureResult } from '../api';
+import { AICheck, AIFinding, AISeverity, ExposedKind, ExposedPort, ExposureResult } from '../api';
 import { t } from '../i18n';
 import { dateTime } from '../lib/format';
 import { Badge, Empty, Loading } from './ui';
@@ -33,6 +33,7 @@ export default function ExposureResults({ results, running }: { results: Exposur
                   <div className="space-y-0.5">{r.story.map((l, i) => <p key={i}>{l}</p>)}</div>
                 </div>
               )}
+              {r.deep && <DeepReport r={r} />}
               {r.open.length === 0 ? <p className="mt-2 text-sm text-ink-400">{t('fw.auditNothing')}</p> : (
                 <ul className="mt-3 divide-y divide-ink-800 overflow-hidden rounded-md border border-ink-800">
                   {[...r.open].sort(byVerdict).map((p) => <ExposedPortRow key={p.port} p={p} />)}
@@ -60,7 +61,7 @@ const verdictColor: Record<AIFinding['verdict'], 'red' | 'yellow' | 'green'> = {
 function ExposedPortRow({ p }: { p: ExposedPort }) {
   const [open, setOpen] = useState(false);
   const ai = p.ai;
-  const more = !!ai && !!(ai.why || ai.fix || ai.evidence?.length);
+  const more = !!ai && !!(ai.why || ai.fix || ai.evidence?.length || ai.checks?.length);
   return (
     <li className="bg-ink-900/40">
       <button type="button" disabled={!more} onClick={() => setOpen(!open)} aria-expanded={more ? open : undefined}
@@ -86,9 +87,63 @@ function ExposedPortRow({ p }: { p: ExposedPort }) {
               <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs text-ink-400">{ai.evidence.map((e, i) => <li key={i}>{e}</li>)}</ul>
             </div>
           )}
+          {!!ai.checks?.length && (
+            <div>
+              <p className="font-medium text-ink-100">{t('ai.checks')}</p>
+              <ul className="mt-1 space-y-0.5 text-xs">{ai.checks.map((c, i) => <CheckLine key={i} c={c} />)}</ul>
+            </div>
+          )}
         </div>
       )}
     </li>
+  );
+}
+
+const checkIcon: Record<AICheck['kind'], [React.ReactNode, string]> = {
+  ok: [<Check key="ok" />, 'text-emerald-400'], note: [<Info key="note" />, 'text-ink-400'],
+  warn: [<AlertTriangle key="warn" />, 'text-amber-400'], bad: [<X key="bad" />, 'text-red-400'],
+};
+
+function CheckLine({ c }: { c: AICheck }) {
+  const [icon, color] = checkIcon[c.kind] ?? checkIcon.note;
+  return <li className="flex gap-1.5 text-ink-300"><span className={clsx('mt-px shrink-0 [&_svg]:h-3.5 [&_svg]:w-3.5', color)}>{icon}</span><span>{c.text}</span></li>;
+}
+
+const sevColor: Record<AISeverity, 'red' | 'yellow' | 'gray' | 'blue'> = { critical: 'red', high: 'red', medium: 'yellow', low: 'gray', info: 'blue' };
+
+/** The deep analysis of one address: what the machine is, what is done right, and what to do, in order. */
+function DeepReport({ r }: { r: ExposureResult }) {
+  return (
+    <div className="mt-3 space-y-3 rounded-md border border-brand-400/25 bg-brand-400/[.04] px-3 py-2.5 text-[13px]">
+      {!!r.profile?.length && (
+        <div className="flex gap-2">
+          <ScanSearch className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-300" />
+          <div><p className="text-xs font-medium text-ink-100">{t('ai.profile')}</p>{r.profile.map((l, i) => <p key={i} className="text-ink-300">{l}</p>)}</div>
+        </div>
+      )}
+      {!!r.plan?.length && (
+        <div className="flex gap-2">
+          <ListOrdered className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-300" />
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-ink-100">{t('ai.plan')}</p>
+            <ol className="mt-1 space-y-1">
+              {r.plan.map((s, i) => (
+                <li key={i} className="flex gap-2 text-ink-300">
+                  <span className="w-4 shrink-0 text-right tabular-nums text-ink-500">{i + 1}.</span>
+                  <span className="min-w-0"><Badge color={sevColor[s.severity]}>{t(`fw.ai.sev.${s.severity}` as any)}</Badge> <span className="font-mono text-xs text-ink-400">{s.where}</span> {s.text}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </div>
+      )}
+      {!!r.good?.length && (
+        <div className="flex gap-2">
+          <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
+          <div><p className="text-xs font-medium text-ink-100">{t('ai.good')}</p>{r.good.map((l, i) => <p key={i} className="text-ink-300">{l}</p>)}</div>
+        </div>
+      )}
+    </div>
   );
 }
 

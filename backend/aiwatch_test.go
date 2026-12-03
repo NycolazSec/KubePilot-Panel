@@ -147,8 +147,21 @@ func TestExposureAutoAPI(t *testing.T) {
 	if code, _ := ac.do("PUT", "/api/admin/firewall/audit", map[string]any{}); code != 400 {
 		t.Fatalf("missing auto: %d", code)
 	}
-	if code, v := ac.do("PUT", "/api/admin/firewall/audit", map[string]any{"auto": false}); code != 200 || v["auto"] != false || db.exposureAuto() {
+	if code, v := ac.do("PUT", "/api/admin/firewall/audit", map[string]any{"auto": false}); code != 200 || v["auto"] != false || db.exposureAuto() || v["deep"] != true {
 		t.Fatalf("off: %d %v", code, v)
+	}
+	// deep by default; turned off alone, the daily run stays as it was
+	if code, v := ac.do("PUT", "/api/admin/firewall/audit", map[string]any{"deep": false}); code != 200 || v["deep"] != false || v["auto"] != false || db.exposureDeep() {
+		t.Fatalf("deep off: %d %v", code, v)
+	}
+	app.requestAudit()
+	if app.shield.deep {
+		t.Fatal("a quick check was asked")
+	}
+	_ = db.setExposureDeep(true)
+	app.requestAudit()
+	if !app.shield.deep {
+		t.Fatal("a deep check was asked")
 	}
 	if s := app.exposureSummary(t.Context()); s.Available || s.Auto { // the firewall agents are off in tests
 		t.Fatalf("summary: %+v", s)

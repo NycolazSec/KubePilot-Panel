@@ -427,10 +427,10 @@
   "The connection to %s was lost during the copy (%s). A network filter, such as the host's anti-DDoS, may cut fast copies between machines: try a lower speed.": "La connexion avec %s a été perdue pendant la copie (%s). Un filtre réseau, comme l'anti-DDoS de l'hébergeur, peut couper les copies rapides entre machines : essaie un débit plus bas.",
   "The connection to %s was lost during the copy (%s). A network filter, such as the host's anti-DDoS, may cut fast copies between machines: set a speed limit.": "La connexion avec %s a été perdue pendant la copie (%s). Un filtre réseau, comme l'anti-DDoS de l'hébergeur, peut couper les copies rapides entre machines : fixe une limite de débit.",
   "The speed limit must be between 0 (none) and %s MB/s": "La limite de débit doit être entre 0 (aucune) et %s Mo/s",
-  "Say whether the check runs by itself: auto true or false": "Indique si le contrôle tourne tout seul : auto true ou false",
   "a port the cluster doesn't need open to the Internet": "un port que le cluster n'a pas besoin d'ouvrir à Internet",
   "and %d more": "et %d autres",
   "tcpcat's AI found a port to close": "L'IA de tcpcat a trouvé un port à fermer",
   "tcpcat's AI found %d ports to close": "L'IA de tcpcat a trouvé %d ports à fermer",
-  "Open tcpcat's AI": "Ouvrir l'IA de tcpcat"
+  "Open tcpcat's AI": "Ouvrir l'IA de tcpcat",
+  "Say whether the check runs by itself (auto) or deep (deep): true or false": "Indique si le contrôle tourne tout seul (auto) ou en profondeur (deep) : true ou false"
 }

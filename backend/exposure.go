@@ -52,6 +52,7 @@ const (
 	auditSourcePort = 61999
 	auditTimeout    = 3 * time.Minute
 	aiTimeout       = 30 * time.Second
+	aiDeepTimeout   = 3 * time.Minute // --deep probes again: services that answer slowly, TLS, SSH, HTTP
 	auditMaxPorts   = 1024
 	nodeInviteKey   = "nodeInvite"
 )
@@ -217,9 +218,13 @@ type exposureView struct {
 	Probed   int           `json:"probed"`
 	Open     []exposedPort `json:"open"`
 	Error    string        `json:"error,omitempty"`
-	Problems int           `json:"problems"`        // ports that shouldn't be open
-	Review   int           `json:"review"`          // ports tcpcat's AI says to review
-	Story    []string      `json:"story,omitempty"` // how the scan went, by tcpcat's AI
+	Problems int           `json:"problems"`          // ports that shouldn't be open
+	Review   int           `json:"review"`            // ports tcpcat's AI says to review
+	Story    []string      `json:"story,omitempty"`   // how the scan went, by tcpcat's AI
+	Deep     bool          `json:"deep,omitempty"`    // the AI took its time (--deep): profile, good, plan
+	Profile  []string      `json:"profile,omitempty"` // what the machine is, as the AI understands it
+	Good     []string      `json:"good,omitempty"`    // what is done right
+	Plan     []aiStep      `json:"plan,omitempty"`    // what to do, in order
 }
 
 // portKind says what an open port is, from what the panel knows it runs.
@@ -269,7 +274,7 @@ func (a *App) exposure(statuses []shieldNodeStatus, requested int64, guard []int
 			v := exposureView{Node: res.Node, Addr: res.Addr, From: st.Node, At: st.Audit.Finished, Probed: res.Probed, Error: res.Error, Open: []exposedPort{}}
 			ai := res.aiIn(lang)
 			if ai != nil {
-				v.Story = ai.Story
+				v.Story, v.Deep, v.Profile, v.Good, v.Plan = ai.Story, ai.Deep, ai.Profile, ai.Good, ai.Plan
 			}
 			for _, p := range res.Open {
 				ep := exposedPort{Port: p, Kind: portKind(p, game, a.cfg.SFTPPort, g), AI: ai.finding(p)}
@@ -298,6 +303,7 @@ func (a *App) exposure(statuses []shieldNodeStatus, requested int64, guard []int
 // auditReport: the last audit an agent ran, reported in its status.
 type auditReport struct {
 	ID       int64         `json:"id"`
+	Deep     bool          `json:"deep,omitempty"`
 	Started  int64         `json:"started"`
 	Finished int64         `json:"finished"` // 0 while it runs
 	Results  []auditResult `json:"results"`
@@ -330,18 +336,37 @@ type probeResult struct {
 type aiReport struct {
 	Story    []string    `json:"story,omitempty"`
 	Findings []aiFinding `json:"findings"`
+	// --deep only
+	Deep    bool     `json:"deep,omitempty"`
+	Profile []string `json:"profile,omitempty"`
+	Good    []string `json:"good,omitempty"`
+	Plan    []aiStep `json:"plan,omitempty"`
+}
+
+// aiStep: one step of the AI's plan (--deep), most urgent first.
+type aiStep struct {
+	Severity string `json:"severity"`
+	Where    string `json:"where"` // address:port
+	Text     string `json:"text"`
+}
+
+// aiCheck: what a follow-up probe found on a port (--deep): ok, note, warn or bad.
+type aiCheck struct {
+	Kind string `json:"kind"`
+	Text string `json:"text"`
 }
 
 // aiFinding: the AI's judgement of one open port.
 type aiFinding struct {
-	Port     int      `json:"port"`
-	Service  string   `json:"service,omitempty"`
-	Verdict  string   `json:"verdict"`  // fix, review, ok
-	Severity string   `json:"severity"` // critical, high, medium, low, info
-	Title    string   `json:"title"`
-	Why      string   `json:"why,omitempty"`
-	Fix      string   `json:"fix,omitempty"`
-	Evidence []string `json:"evidence,omitempty"`
+	Port     int       `json:"port"`
+	Service  string    `json:"service,omitempty"`
+	Verdict  string    `json:"verdict"`  // fix, review, ok
+	Severity string    `json:"severity"` // critical, high, medium, low, info
+	Title    string    `json:"title"`
+	Why      string    `json:"why,omitempty"`
+	Fix      string    `json:"fix,omitempty"`
+	Evidence []string  `json:"evidence,omitempty"`
+	Checks   []aiCheck `json:"checks,omitempty"` // --deep
 }
 
 func (ai *aiReport) finding(port int) *aiFinding {
@@ -362,35 +387,60 @@ const (
 	aiMaxStory    = 8
 	aiMaxEvidence = 6
 	aiMaxText     = 600
+	aiMaxPlan     = 16
+	aiMaxChecks   = 6
 )
 
 var aiVerdicts = map[string]bool{"fix": true, "review": true, "ok": true}
 var aiSeverities = map[string]bool{"critical": true, "high": true, "medium": true, "low": true, "info": true}
+var aiCheckKinds = map[string]bool{"ok": true, "note": true, "warn": true, "bad": true}
 
-// parseTcpcatAI reads `tcpcat ai explain -j`: its findings for the ports that are open, trimmed and checked.
-func parseTcpcatAI(raw []byte, open []int) (*aiReport, error) {
+// parseTcpcatAI reads `tcpcat ai explain [--deep] -j`: its findings for the ports that are open, trimmed and
+// checked.
+func parseTcpcatAI(raw []byte, open []int, deep bool) (*aiReport, error) {
 	var in struct {
 		Story    []string `json:"story"`
+		Profile  []string `json:"profile"`
+		Good     []string `json:"good"`
+		Plan     []aiStep `json:"plan"`
 		Findings []struct {
 			Port    int `json:"port"`
 			Service struct {
 				Name string `json:"name"`
 			} `json:"service"`
-			Severity string   `json:"severity"`
-			Verdict  string   `json:"verdict"`
-			Title    string   `json:"title"`
-			Why      string   `json:"why"`
-			Fix      string   `json:"fix"`
-			Evidence []string `json:"evidence"`
+			Severity string    `json:"severity"`
+			Verdict  string    `json:"verdict"`
+			Title    string    `json:"title"`
+			Why      string    `json:"why"`
+			Fix      string    `json:"fix"`
+			Evidence []string  `json:"evidence"`
+			Checks   []aiCheck `json:"checks"`
 		} `json:"findings"`
 	}
 	if err := json.Unmarshal(raw, &in); err != nil {
 		return nil, fmt.Errorf("tcpcat's AI: %v", err)
 	}
-	out := &aiReport{Findings: []aiFinding{}}
-	for _, l := range in.Story {
-		if l = clip(l, aiMaxText); l != "" && len(out.Story) < aiMaxStory {
-			out.Story = append(out.Story, l)
+	out := &aiReport{Findings: []aiFinding{}, Deep: deep}
+	lines := func(in []string, n int) []string {
+		var out []string
+		for _, l := range in {
+			if l = clip(l, aiMaxText); l != "" && len(out) < n {
+				out = append(out, l)
+			}
+		}
+		return out
+	}
+	out.Story = lines(in.Story, aiMaxStory)
+	if deep {
+		out.Profile, out.Good = lines(in.Profile, aiMaxStory), lines(in.Good, aiMaxPlan)
+		for _, s := range in.Plan {
+			s = aiStep{Severity: strings.ToLower(s.Severity), Where: clip(s.Where, 80), Text: clip(s.Text, aiMaxText)}
+			if !aiSeverities[s.Severity] {
+				s.Severity = "info"
+			}
+			if s.Text != "" && len(out.Plan) < aiMaxPlan {
+				out.Plan = append(out.Plan, s)
+			}
 		}
 	}
 	for _, f := range in.Findings {
@@ -408,6 +458,18 @@ func parseTcpcatAI(raw []byte, open []int) (*aiReport, error) {
 		for _, e := range f.Evidence {
 			if e = clip(e, 300); e != "" && len(v.Evidence) < aiMaxEvidence {
 				v.Evidence = append(v.Evidence, e)
+			}
+		}
+		for _, c := range f.Checks {
+			if !deep {
+				break
+			}
+			c = aiCheck{Kind: strings.ToLower(c.Kind), Text: clip(c.Text, 300)}
+			if !aiCheckKinds[c.Kind] {
+				c.Kind = "note"
+			}
+			if c.Text != "" && len(v.Checks) < aiMaxChecks {
+				v.Checks = append(v.Checks, c)
 			}
 		}
 		out.Findings = append(out.Findings, v)
@@ -545,9 +607,13 @@ func tcpcatArgs(addr string, ports []int, out string) []string {
 }
 
 // tcpcatAIArgs: the AI judges a saved scan, as seen from the Internet (the audit's probes are treated like any
-// Internet address), in one language.
-func tcpcatAIArgs(report, lang, out string) []string {
-	return []string{"ai", "explain", report, "--lang", lang, "--from", "internet", "-j", out}
+// Internet address), in one language; deep, it probes again to verify what it thinks (read-only).
+func tcpcatAIArgs(report, lang, out string, deep bool) []string {
+	args := []string{"ai", "explain", report, "--lang", lang, "--from", "internet", "-j", out}
+	if deep {
+		args = slices.Insert(args, 2, "--deep")
+	}
+	return args
 }
 
 // parseTcpcatOpen reads the open ports of tcpcat's JSON report.
@@ -572,7 +638,7 @@ func parseTcpcatOpen(raw []byte) ([]int, error) {
 
 // runTcpcat probes one address, then has tcpcat's AI judge what is open (best effort: without it, the open ports
 // are still reported).
-func runTcpcat(ctx context.Context, addr string, ports []int) (probeResult, error) {
+func runTcpcat(ctx context.Context, addr string, ports []int, deep bool) (probeResult, error) {
 	dir, err := os.MkdirTemp("", "kp-audit-")
 	if err != nil {
 		return probeResult{}, err
@@ -597,18 +663,22 @@ func runTcpcat(ctx context.Context, addr string, ports []int) (probeResult, erro
 	if len(open) == 0 {
 		return res, nil
 	}
+	timeout := aiTimeout
+	if deep {
+		timeout = aiDeepTimeout
+	}
 	for _, lang := range aiLangs() {
 		out := dir + "/ai-" + lang + ".json"
-		actx, cancel := context.WithTimeout(ctx, aiTimeout)
+		actx, cancel := context.WithTimeout(ctx, timeout)
 		var atail tailBuffer
-		_ = runTool(actx, dir, &atail, tcpcatAIArgs(report, lang, out)...) // exits 1 when something is to fix
+		_ = runTool(actx, dir, &atail, tcpcatAIArgs(report, lang, out, deep)...) // exits 1 when something is to fix
 		cancel()
 		b, err := os.ReadFile(out)
 		if err != nil {
 			log.Printf("exposure: tcpcat's AI (%s) on %s: %s", lang, addr, strings.TrimSpace(atail.String()))
 			continue
 		}
-		ai, err := parseTcpcatAI(b, open)
+		ai, err := parseTcpcatAI(b, open, deep)
 		if err != nil {
 			log.Printf("exposure: %v", err)
 			continue
@@ -645,7 +715,7 @@ func (t *tailBuffer) String() string { return string(t.b) }
 // runAudit checks every other machine from here: their listening ports (from their status) on their public
 // addresses (from their status too, else the ones Kubernetes knows).
 func (ag *shieldAgent) runAudit(ctx context.Context, c *ShieldConfig) {
-	rep := &auditReport{ID: c.Audit, Started: now(), Results: []auditResult{}}
+	rep := &auditReport{ID: c.Audit, Deep: c.AuditDeep, Started: now(), Results: []auditResult{}}
 	ag.setAudit(rep)
 	statuses := map[string]shieldNodeStatus{}
 	if cm, err := ag.cs.CoreV1().ConfigMaps(ag.ns).Get(ctx, shieldStatusMap, metav1.GetOptions{}); err == nil {
@@ -673,7 +743,7 @@ func (ag *shieldAgent) runAudit(ctx context.Context, c *ShieldConfig) {
 		ports := auditPorts(st.Listening, c, n.Name)
 		for _, addr := range addrs {
 			res := auditResult{Node: n.Name, Addr: addr, Probed: len(ports), Open: []int{}}
-			if pr, err := probe(ctx, addr, ports); err != nil {
+			if pr, err := probe(ctx, addr, ports, c.AuditDeep); err != nil {
 				res.Error = err.Error()
 			} else {
 				res.Open, res.AI = pr.Open, pr.AI
@@ -681,7 +751,7 @@ func (ag *shieldAgent) runAudit(ctx context.Context, c *ShieldConfig) {
 			results = append(results, res)
 		}
 	}
-	ag.setAudit(&auditReport{ID: c.Audit, Started: rep.Started, Finished: now(), Results: results})
+	ag.setAudit(&auditReport{ID: c.Audit, Deep: c.AuditDeep, Started: rep.Started, Finished: now(), Results: results})
 	ag.report(ctx) // don't make the admin wait for the next report
 }
 
