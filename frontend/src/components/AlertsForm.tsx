@@ -15,6 +15,7 @@ const eventText: Record<AlertEvent, () => [string, string]> = {
   disk: () => [t('alerts.ev.disk'), t('alerts.ev.diskHint')],
   attack: () => [t('alerts.ev.attack'), t('alerts.ev.attackHint')],
   node: () => [t('alerts.ev.node'), t('alerts.ev.nodeHint')],
+  exposure: () => [t('alerts.ev.exposure'), t('alerts.ev.exposureHint')],
 };
 
 export default function AlertsForm({ base, admin }: { base: string; admin?: boolean }) {
@@ -107,7 +108,7 @@ export default function AlertsForm({ base, admin }: { base: string; admin?: bool
               <div key={ev} className="flex items-start justify-between gap-6 py-3 first:pt-0 last:pb-0">
                 <div className="min-w-0">
                   <p className="text-[13px] font-medium text-ink-100">{label}</p>
-                  <p className="mt-0.5 text-xs text-ink-400">{hint}{ev === 'attack' && !s.shield && <> {t('alerts.needsShield')}</>}</p>
+                  <p className="mt-0.5 text-xs text-ink-400">{hint}{(ev === 'attack' || ev === 'exposure') && !s.shield && <> {t('alerts.needsShield')}</>}</p>
                 </div>
                 <Toggle checked={s.events.includes(ev)} onChange={(on) => toggle(ev, on)} />
               </div>

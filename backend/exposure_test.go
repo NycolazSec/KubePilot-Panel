@@ -62,7 +62,7 @@ func TestNftScriptGuard(t *testing.T) {
 		"add element inet kubepilot nodes6 { 2001:db8::10 }",
 		`add rule inet kubepilot pre tcp dport @guard_ports iif "lo" accept`,
 		"add rule inet kubepilot pre tcp dport @guard_ports ip saddr @nodes tcp sport != 61999 accept",
-		"add rule inet kubepilot pre tcp dport @guard_ports ip6 saddr @nodes6 accept",
+		"add rule inet kubepilot pre tcp dport @guard_ports ip6 saddr @nodes6 tcp sport != 61999 accept",
 		`add rule inet kubepilot pre tcp dport @guard_ports counter name "cluster" drop`,
 		"add counter inet kubepilot cluster",
 	} {
@@ -135,7 +135,7 @@ func TestTcpcatArgsAndReport(t *testing.T) {
 	if v4 != "-sS -g 61999 -sV -Pn --open -T 4 --rate 200 -p 22,6443 -j /tmp/r.json 198.51.100.20" {
 		t.Fatalf("IPv4: %s", v4)
 	}
-	if v6 := tcpcatArgs("2001:db8::20", []int{22}, "r"); v6[0] != "-sT" || slices.Contains(v6, "-g") {
+	if v6 := strings.Join(tcpcatArgs("2001:db8::20", []int{22}, "r"), " "); v6 != "-sT -g 61999 -sV -Pn --open -T 4 --rate 200 -p 22 -j r 2001:db8::20" {
 		t.Fatalf("IPv6: connect probe: %v", v6)
 	}
 	open, err := parseTcpcatOpen([]byte(`{"target":"x","results":[{"ip":"198.51.100.20","port":6443,"state":"OPEN"},{"port":22,"state":"open"},{"port":80,"state":"FILTERED"}]}`))

@@ -1213,7 +1213,7 @@ func (a *App) handleAdminOverview(w http.ResponseWriter, r *http.Request, u *Use
 		"nodes": nodes, "servers": len(servers), "users": len(users), "statuses": counts,
 		"memoryAllocated": memAlloc, "cpuAllocated": cpuAlloc, "diskAllocated": diskAlloc, "diskUsed": diskUsed,
 		"backupBytes": backupBytes, "portsUsed": len(allocs), "portsTotal": st.PortMax - st.PortMin + 1,
-		"namespace": a.kube.ns, "version": version,
+		"namespace": a.kube.ns, "version": version, "ai": a.exposureSummary(r.Context()),
 	})
 }
 

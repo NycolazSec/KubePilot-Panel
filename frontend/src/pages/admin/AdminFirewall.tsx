@@ -1,8 +1,9 @@
-import { Ban, ChevronRight, Radar, Save, Shield, ShieldAlert, ShieldCheck, ShieldOff, Sparkles, Unlock } from 'lucide-react';
+import { Ban, Radar, Save, Shield, ShieldAlert, ShieldCheck, ShieldOff, Sparkles, Unlock } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { AIFinding, del, ExposedKind, ExposedPort, get, post, put, ShieldInfo, ShieldSettings } from '../../api';
+import { useNavigate } from 'react-router-dom';
+import { del, get, post, put, ShieldInfo, ShieldSettings } from '../../api';
 import FirewallRules from '../../components/FirewallRules';
-import { Badge, Button, Card, Empty, ErrorBox, Field, IconButton, Loading, Tabs, Toggle, useLoad, useUI } from '../../components/ui';
+import { Button, Card, Empty, ErrorBox, Field, IconButton, Loading, Tabs, Toggle, useLoad, useUI } from '../../components/ui';
 import { t } from '../../i18n';
 import { ago, dateTime, duration } from '../../lib/format';
 import clsx from 'clsx';
@@ -101,31 +102,23 @@ function ProtectionCard({ data, onSaved }: { data: ShieldInfo; onSaved: () => vo
   );
 }
 
-const kindColor: Record<ExposedKind, 'green' | 'gray' | 'red' | 'yellow' | 'blue'> = {
-  game: 'green', panel: 'green', sftp: 'blue', ssh: 'gray', cluster: 'red', other: 'yellow',
-};
-
-/** The cluster port guard and the exposure check: what the Internet reaches on each machine (tcpcat). */
+/** The cluster port guard, and the latest exposure check in short (the details: Admin → tcpcat AI). */
 function ExposureCard({ data, reload }: { data: ShieldInfo; reload: () => void }) {
   const { toast } = useUI();
+  const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const guard = data.guard;
-  const exposure = data.exposure;
+  const s = data.exposure?.summary;
   const machines = guard?.machines ?? [];
   const on = data.settings.clusterGuard;
   const setGuard = async (v: boolean) => {
     setBusy(true);
     try { await put('/admin/firewall', { ...data.settings, clusterGuard: v }); toast(t('fw.guardSaved')); reload(); } catch (e: any) { toast(e.message, 'err'); } finally { setBusy(false); }
   };
-  const audit = async () => {
-    try { await post('/admin/firewall/audit', {}); reload(); } catch (e: any) { toast(e.message, 'err'); }
-  };
-  const results = exposure?.results ?? [];
-  const running = !!exposure?.running;
   return (
     <Card title={<span className="flex items-center gap-2"><Radar className="h-4 w-4 text-brand-300" />{t('fw.exposure')}</span>} description={t('fw.exposureHint')}
-      actions={<Button size="sm" icon={<Radar className="h-3.5 w-3.5" />} loading={running} disabled={machines.length < 2} onClick={audit}>{running ? t('fw.auditRunning') : t('fw.audit')}</Button>}>
-      <div className="mb-5 rounded-md border border-ink-700 bg-ink-900 px-4 py-3">
+      actions={<Button size="sm" icon={<Sparkles className="h-3.5 w-3.5" />} onClick={() => navigate('/admin/ai')}>{t('ai.open')}</Button>}>
+      <div className="rounded-md border border-ink-700 bg-ink-900 px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2 text-sm">
             {on ? <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-400" /> : <ShieldAlert className="h-4 w-4 shrink-0 text-amber-400" />}
@@ -140,83 +133,10 @@ function ExposureCard({ data, reload }: { data: ShieldInfo; reload: () => void }
         {on && !!guard?.joinOpenUntil && <p className="mt-2 text-xs text-amber-300">{t('fw.guardJoin', { date: dateTime(guard.joinOpenUntil) })}</p>}
         {on && <p className="mt-2 text-xs text-ink-500">{t('fw.guardOutside')}</p>}
       </div>
-      <p className="mb-3 max-w-3xl text-[13px] text-ink-400">{machines.length < 2 ? t('fw.auditOneMachine') : t('fw.auditHint')}</p>
-      {!results.length ? (
-        running ? <Loading label={t('fw.auditRunning')} /> : <Empty icon={<Radar className="h-6 w-6" />} title={t('fw.auditNone')}>{t('fw.auditNoneHint')}</Empty>
-      ) : (
-        <div className="space-y-3">
-          {results.map((r) => (
-            <div key={r.from + r.addr} className="rounded-md border border-ink-700 px-4 py-3">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <div className="min-w-0 text-sm"><span className="font-mono text-ink-100">{r.node}</span> <span className="font-mono text-ink-400">{r.addr}</span></div>
-                <div className="text-xs text-ink-500">{t('fw.auditFrom', { node: r.from, date: dateTime(r.at), probed: r.probed })}</div>
-              </div>
-              {r.error ? <p className="mt-2 text-sm text-red-400">{r.error}</p> : (
-                <>
-                  {!!r.story?.length && (
-                    <div className="mt-2 flex gap-2 text-xs text-ink-400">
-                      <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-300" />
-                      <div className="space-y-0.5">{r.story.map((l, i) => <p key={i}>{l}</p>)}</div>
-                    </div>
-                  )}
-                  {r.open.length === 0 ? <p className="mt-2 text-sm text-ink-400">{t('fw.auditNothing')}</p> : (
-                    <ul className="mt-3 divide-y divide-ink-800 overflow-hidden rounded-md border border-ink-800">
-                      {[...r.open].sort(byVerdict).map((p) => <ExposedPortRow key={p.port} p={p} />)}
-                    </ul>
-                  )}
-                  <p className={clsx('mt-2 text-xs', r.problems ? 'text-red-400' : r.review ? 'text-amber-300' : 'text-emerald-400')}>
-                    {r.problems ? t('fw.auditProblems', { n: r.problems }) : r.review ? t('fw.auditReview', { n: r.review }) : t('fw.auditClean')}
-                  </p>
-                </>
-              )}
-            </div>
-          ))}
-          <p className="text-xs text-ink-500">{t('fw.aiCredit')}</p>
-        </div>
-      )}
+      <p className={clsx('mt-4 text-[13px]', !s?.at ? 'text-ink-400' : s.fix ? 'text-red-400' : s.review ? 'text-amber-300' : 'text-emerald-400')}>
+        {!s?.at ? t('fw.auditNone') : t('ai.short', { fix: s.fix, review: s.review, ok: s.ok, date: dateTime(s.at) })}
+      </p>
     </Card>
-  );
-}
-
-const verdictRank = { fix: 0, review: 1, ok: 2 };
-const byVerdict = (a: ExposedPort, b: ExposedPort) =>
-  (a.ai ? verdictRank[a.ai.verdict] : a.kind === 'cluster' ? 0 : 1) - (b.ai ? verdictRank[b.ai.verdict] : b.kind === 'cluster' ? 0 : 1) || a.port - b.port;
-
-const verdictColor: Record<AIFinding['verdict'], 'red' | 'yellow' | 'green'> = { fix: 'red', review: 'yellow', ok: 'green' };
-
-/** One open port: what the panel knows it is, and what tcpcat's AI says about it (click for why, fix and evidence). */
-function ExposedPortRow({ p }: { p: ExposedPort }) {
-  const [open, setOpen] = useState(false);
-  const ai = p.ai;
-  const more = !!ai && !!(ai.why || ai.fix || ai.evidence?.length);
-  return (
-    <li className="bg-ink-900/40">
-      <button type="button" disabled={!more} onClick={() => setOpen(!open)} aria-expanded={more ? open : undefined}
-        className={clsx('flex w-full items-start gap-3 px-3 py-2 text-left', more && 'hover:bg-ink-800/50')}>
-        <ChevronRight className={clsx('mt-0.5 h-4 w-4 shrink-0 text-ink-500 transition-transform', open && 'rotate-90', !more && 'invisible')} />
-        <span className="w-14 shrink-0 font-mono text-sm text-ink-100">{p.port}</span>
-        <span className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
-          <span className="flex shrink-0 flex-wrap gap-1.5">
-            <Badge color={kindColor[p.kind]}>{t(`fw.kind.${p.kind}` as any)}</Badge>
-            {ai && <Badge color={verdictColor[ai.verdict]}>{t(`fw.ai.${ai.verdict}` as any)}{ai.verdict !== 'ok' && ` · ${t(`fw.ai.sev.${ai.severity}` as any)}`}</Badge>}
-          </span>
-          {ai && <span className="min-w-0 text-sm text-ink-200">{ai.title}</span>}
-        </span>
-      </button>
-      {open && ai && (
-        <div className="space-y-2 border-t border-ink-800 px-3 py-3 pl-[5.75rem] text-[13px]">
-          {ai.service && <p className="text-ink-400"><span className="text-ink-500">{t('fw.ai.service')} </span>{ai.service}</p>}
-          {ai.why && <p className="text-ink-300"><span className="font-medium text-ink-100">{t('fw.ai.why')} </span>{ai.why}</p>}
-          {ai.fix && <p className="text-ink-300"><span className="font-medium text-ink-100">{t('fw.ai.fix')} </span>{ai.fix}</p>}
-          {!!ai.evidence?.length && (
-            <div>
-              <p className="font-medium text-ink-100">{t('fw.ai.evidence')}</p>
-              <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs text-ink-400">{ai.evidence.map((e, i) => <li key={i}>{e}</li>)}</ul>
-            </div>
-          )}
-        </div>
-      )}
-    </li>
   );
 }
 

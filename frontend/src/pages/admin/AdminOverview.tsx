@@ -1,14 +1,16 @@
-import { Boxes, Cpu, HardDrive, History, MemoryStick, Network, Server, Users } from 'lucide-react';
+import { Boxes, Cpu, HardDrive, History, MemoryStick, Network, Server, Sparkles, Users } from 'lucide-react';
 import { useEffect } from 'react';
-import { get, NodeInfo } from '../../api';
-import { Badge, Bar, Card, ErrorBox, Loading, useLoad } from '../../components/ui';
-import { bytes, cpuLabel, mb, statusLabel } from '../../lib/format';
+import { useNavigate } from 'react-router-dom';
+import { ExposureSummary, get, NodeInfo } from '../../api';
+import { ExposureCounts } from '../../components/ExposureResults';
+import { Badge, Bar, Button, Card, ErrorBox, Loading, useLoad } from '../../components/ui';
+import { bytes, cpuLabel, dateTime, mb, statusLabel } from '../../lib/format';
 import { t } from '../../i18n';
 
 type Overview = {
   nodes: NodeInfo[]; servers: number; users: number; statuses: Record<string, number>;
   memoryAllocated: number; cpuAllocated: number; diskAllocated: number; diskUsed: number; backupBytes: number;
-  portsUsed: number; portsTotal: number; namespace: string; version: string;
+  portsUsed: number; portsTotal: number; namespace: string; version: string; ai?: ExposureSummary;
 };
 
 function Tile({ icon, label, value, sub }: { icon: React.ReactNode; label: string; value: React.ReactNode; sub?: React.ReactNode }) {
@@ -22,6 +24,7 @@ function Tile({ icon, label, value, sub }: { icon: React.ReactNode; label: strin
 }
 
 export default function AdminOverview() {
+  const navigate = useNavigate();
   const { data, error, loading, reload } = useLoad(() => get<Overview>('/admin/overview'));
   useEffect(() => {
     const t = setInterval(() => reload(true), 10000);
@@ -46,6 +49,14 @@ export default function AdminOverview() {
         <Tile icon={<History className="h-3.5 w-3.5" />} label={t('tab.backups')} value={bytes(data.backupBytes)} />
         <Tile icon={<Boxes className="h-3.5 w-3.5" />} label={t('overview.namespace')} value={<code className="font-mono text-base">{data.namespace}</code>} sub={`KubePilot v${data.version}`} />
       </div>
+
+      {data.ai?.available && (
+        <Card title={<span className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-brand-300" />{t('nav.ai')}</span>}
+          description={data.ai.running ? t('fw.auditRunning') : data.ai.at ? t('ai.lastCheck', { date: dateTime(data.ai.at) }) : t('fw.auditNone')}
+          actions={<Button size="sm" onClick={() => navigate('/admin/ai')}>{t('ai.details')}</Button>}>
+          <div className="max-w-xl"><ExposureCounts fix={data.ai.fix} review={data.ai.review} ok={data.ai.ok} /></div>
+        </Card>
+      )}
 
       <Card padded={false} title={t('overview.nodes')}>
         <div className="overflow-x-auto">

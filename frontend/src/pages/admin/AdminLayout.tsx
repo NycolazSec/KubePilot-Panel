@@ -10,6 +10,7 @@ const sections: Record<string, [string, string]> = {
   settings: [t('nav.settings'), t('admin.settingsHint')],
   nodes: [t('nav.nodes'), t('admin.nodesHint')],
   firewall: [t('nav.firewall'), t('admin.firewallHint')],
+  ai: [t('nav.ai'), t('admin.aiHint')],
   activity: [t('nav.activity'), t('admin.activityHint')],
 };
 

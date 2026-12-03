@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { Activity, Boxes, ChevronDown, ChevronRight, Gauge, Layers, LogOut, Menu, Monitor, Moon, Network, Search, Server, Settings, Shield, Sun, User, Users, X } from 'lucide-react';
+import { Activity, Boxes, ChevronDown, ChevronRight, Gauge, Layers, LogOut, Menu, Monitor, Moon, Network, Search, Server, Settings, Shield, Sparkles, Sun, User, Users, X } from 'lucide-react';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useMatch } from 'react-router-dom';
 import { post } from '../api';
@@ -42,6 +42,7 @@ export function useNav(): { label: string; items: NavEntry[] }[] {
         { to: '/admin/templates', icon: Layers, label: t('nav.templates') },
         { to: '/admin/nodes', icon: Network, label: t('nav.nodes') },
         { to: '/admin/firewall', icon: Shield, label: t('nav.firewall') },
+        { to: '/admin/ai', icon: Sparkles, label: t('nav.ai') },
         { to: '/admin/activity', icon: Activity, label: t('nav.activity') },
         { to: '/admin/settings', icon: Settings, label: t('nav.settings') },
       ],

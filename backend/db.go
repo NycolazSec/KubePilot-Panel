@@ -157,6 +157,9 @@ func openDB(path string) (*DB, error) {
 	if err := db.migrateAllocations(); err != nil {
 		return nil, err
 	}
+	if err := db.migrateExposureAlert(); err != nil {
+		return nil, err
+	}
 	if _, err := db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS servers_hostname ON servers(hostname) WHERE hostname<>''`); err != nil {
 		return nil, err
 	}
