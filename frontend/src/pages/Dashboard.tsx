@@ -1,10 +1,10 @@
 import clsx from 'clsx';
-import { ChevronRight, CircleAlert, Copy, MemoryStick, Play, Power, RotateCw, Search, Server as ServerIcon, Square } from 'lucide-react';
+import { ChevronRight, CircleAlert, Copy, MemoryStick, Play, Plus, Power, RotateCw, Search, Server as ServerIcon, Square } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { get, post, Server } from '../api';
 import TemplateIcon from '../components/TemplateIcon';
-import { Bar, Empty, ErrorBox, IconButton, Loading, PageHeader, StatusPill, Tabs, Toggle, useLoad, useUI } from '../components/ui';
+import { Bar, Button, Empty, ErrorBox, IconButton, Loading, PageHeader, StatusPill, Tabs, Toggle, useLoad, useUI } from '../components/ui';
 import { bytes, copy, cpuPct, mb } from '../lib/format';
 import { useAuth } from '../main';
 import { t, tn, tx } from '../i18n';
@@ -89,7 +89,10 @@ export default function Dashboard() {
   return (
     <>
       <PageHeader title={t('nav.servers')} subtitle={all ? t('dashboard.subtitleAll') : t('dashboard.subtitle')}
-        actions={me?.user.isAdmin && <Toggle checked={all} onChange={setAll} label={t('dashboard.showAll')} />} />
+        actions={me?.user.isAdmin && <>
+          <Toggle checked={all} onChange={setAll} label={t('dashboard.showAll')} />
+          <Button variant="primary" icon={<Plus />} onClick={() => nav('/admin/servers?new=1')} className="ml-3">{t('adminServers.create')}</Button>
+        </>} />
 
       {data && (
         <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">

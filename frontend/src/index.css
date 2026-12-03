@@ -3,76 +3,89 @@
 @tailwind utilities;
 
 /* Themes. Light is the default; dark comes from the system (prefers-color-scheme) unless the user picked one
-   (class "light" or "dark" on <html>, see lib/theme.ts). `.dark` on any element forces dark below it. */
+   (class "light" or "dark" on <html>, see lib/theme.ts). `.dark` on any element forces dark below it.
+   The palette comes from the logo: its navy tile (#0b0d14) gives the sidebar and the dark neutrals, its
+   violet → blue gradient the accent. Neutrals are a slightly blue slate so both sit together. */
 @layer base {
   :root {
     color-scheme: light;
-    --ink-950: 243 244 246; --ink-900: 248 249 250; --ink-850: 255 255 255; --ink-800: 255 255 255;
-    --ink-750: 241 242 244; --ink-700: 229 231 235; --ink-600: 210 213 219; --ink-500: 152 157 168;
-    --ink-400: 104 110 124; --ink-300: 73 80 94; --ink-200: 50 56 68; --ink-100: 17 20 28;
-    --brand-200: 67 56 155; --brand-300: 85 70 196; --brand-400: 102 86 227;
+    --ink-950: 236 238 243; --ink-900: 244 245 248; --ink-850: 255 255 255; --ink-800: 255 255 255;
+    --ink-750: 240 242 246; --ink-700: 226 229 236; --ink-600: 205 210 220; --ink-500: 138 145 163;
+    --ink-400: 95 103 122; --ink-300: 70 78 97; --ink-200: 43 50 69; --ink-100: 15 19 36;
+    --brand-200: 59 47 166; --brand-300: 74 59 208; --brand-400: 91 75 234;
     --sky2-400: 37 99 235;
     --red-200: 153 27 27; --red-300: 185 28 28; --red-400: 220 38 38;
     --emerald-200: 6 95 70; --emerald-300: 4 120 87; --emerald-400: 5 150 105;
     --amber-200: 146 64 14; --amber-300: 180 83 9; --amber-400: 217 119 6;
     --green-200: 22 101 52; --green-300: 21 128 61; --green-400: 22 163 74;
     --input-bg: 255 255 255;
-    --shadow-card: 0 1px 2px rgb(16 24 40 / .04), 0 1px 3px rgb(16 24 40 / .03);
-    --shadow-pop: 0 12px 32px -8px rgb(16 24 40 / .18), 0 2px 6px rgb(16 24 40 / .06);
-    --scrollbar: 210 213 219;
+    --shadow-card: 0 1px 2px rgb(15 19 36 / .05);
+    --shadow-pop: 0 16px 40px -12px rgb(15 19 36 / .22), 0 2px 6px rgb(15 19 36 / .06);
+    --scrollbar: 205 210 220;
+    /* the sidebar stays navy in both themes, like the logo's tile */
+    --nav-bg: 11 13 20; --nav-line: 255 255 255 / .07;
   }
   :root.dark, .dark {
     color-scheme: dark;
-    --ink-950: 9 10 12; --ink-900: 13 14 17; --ink-850: 18 19 23; --ink-800: 23 24 29;
-    --ink-750: 29 30 36; --ink-700: 37 39 46; --ink-600: 49 51 60; --ink-500: 82 85 97;
-    --ink-400: 128 131 144; --ink-300: 167 170 181; --ink-200: 208 210 217; --ink-100: 237 238 242;
-    --brand-200: 205 199 254; --brand-300: 171 161 251; --brand-400: 143 130 247;
+    --ink-950: 7 8 13; --ink-900: 11 13 20; --ink-850: 17 20 29; --ink-800: 22 26 37;
+    --ink-750: 28 32 46; --ink-700: 36 41 57; --ink-600: 49 55 73; --ink-500: 88 96 121;
+    --ink-400: 138 146 168; --ink-300: 174 181 200; --ink-200: 211 216 229; --ink-100: 238 240 246;
+    --brand-200: 214 208 255; --brand-300: 180 169 252; --brand-400: 148 134 249;
     --sky2-400: 96 165 250;
     --red-200: 254 202 202; --red-300: 252 165 165; --red-400: 248 113 113;
     --emerald-200: 167 243 208; --emerald-300: 110 231 183; --emerald-400: 52 211 153;
     --amber-200: 253 230 138; --amber-300: 252 211 77; --amber-400: 251 191 36;
     --green-200: 187 247 208; --green-300: 134 239 172; --green-400: 74 222 128;
-    --input-bg: 13 14 17;
+    --input-bg: 11 13 20;
     --shadow-card: 0 0 0 0 transparent;
-    --shadow-pop: 0 16px 40px -8px rgb(0 0 0 / .6);
-    --scrollbar: 49 51 60;
+    --shadow-pop: 0 20px 48px -12px rgb(0 0 0 / .7);
+    --scrollbar: 49 55 73;
+    --nav-bg: 7 8 13; --nav-line: 255 255 255 / .06;
   }
   @media (prefers-color-scheme: dark) {
     :root:not(.light) {
       color-scheme: dark;
-      --ink-950: 9 10 12; --ink-900: 13 14 17; --ink-850: 18 19 23; --ink-800: 23 24 29;
-      --ink-750: 29 30 36; --ink-700: 37 39 46; --ink-600: 49 51 60; --ink-500: 82 85 97;
-      --ink-400: 128 131 144; --ink-300: 167 170 181; --ink-200: 208 210 217; --ink-100: 237 238 242;
-      --brand-200: 205 199 254; --brand-300: 171 161 251; --brand-400: 143 130 247;
+      --ink-950: 7 8 13; --ink-900: 11 13 20; --ink-850: 17 20 29; --ink-800: 22 26 37;
+      --ink-750: 28 32 46; --ink-700: 36 41 57; --ink-600: 49 55 73; --ink-500: 88 96 121;
+      --ink-400: 138 146 168; --ink-300: 174 181 200; --ink-200: 211 216 229; --ink-100: 238 240 246;
+      --brand-200: 214 208 255; --brand-300: 180 169 252; --brand-400: 148 134 249;
       --sky2-400: 96 165 250;
       --red-200: 254 202 202; --red-300: 252 165 165; --red-400: 248 113 113;
       --emerald-200: 167 243 208; --emerald-300: 110 231 183; --emerald-400: 52 211 153;
       --amber-200: 253 230 138; --amber-300: 252 211 77; --amber-400: 251 191 36;
       --green-200: 187 247 208; --green-300: 134 239 172; --green-400: 74 222 128;
-      --input-bg: 13 14 17;
+      --input-bg: 11 13 20;
       --shadow-card: 0 0 0 0 transparent;
-      --shadow-pop: 0 16px 40px -8px rgb(0 0 0 / .6);
-      --scrollbar: 49 51 60;
+      --shadow-pop: 0 20px 48px -12px rgb(0 0 0 / .7);
+      --scrollbar: 49 55 73;
+      --nav-bg: 7 8 13; --nav-line: 255 255 255 / .06;
     }
   }
   html, body, #root { height: 100%; }
   body { @apply bg-ink-900 text-ink-100 font-sans antialiased text-sm; font-feature-settings: "cv11", "ss01"; }
-  ::selection { background: rgb(122 107 241 / .28); }
+  ::selection { background: rgb(109 93 246 / .26); }
   * { scrollbar-width: thin; scrollbar-color: rgb(var(--scrollbar)) transparent; }
-  :focus-visible { outline: 2px solid #7a6bf1; outline-offset: 1px; }
-  h1, h2, h3 { letter-spacing: -0.011em; }
+  :focus-visible { outline: 2px solid #6d5df6; outline-offset: 2px; }
+  h1, h2, h3 { letter-spacing: -0.012em; }
 }
 
 @layer components {
-  .card { @apply rounded-xl border border-ink-700 bg-ink-850 shadow-card; }
-  .input { @apply h-9 w-full rounded-lg border border-ink-600 px-3 text-sm text-ink-100 shadow-card outline-none transition-[border-color,box-shadow] placeholder:text-ink-500 focus:border-brand-500 focus:ring-[3px] focus:ring-brand-500/20 disabled:opacity-60; background-color: rgb(var(--input-bg)); }
+  .card { @apply rounded-lg border border-ink-700 bg-ink-850 shadow-card; }
+  .input { @apply h-9 w-full rounded-md border border-ink-600 px-3 text-sm text-ink-100 shadow-card outline-none transition-[border-color,box-shadow] placeholder:text-ink-500 hover:border-ink-500/70 focus:border-brand-500 focus:ring-[3px] focus:ring-brand-500/15 disabled:cursor-not-allowed disabled:opacity-60; background-color: rgb(var(--input-bg)); }
   textarea.input { @apply h-auto py-2; }
   select.input { @apply pr-8; }
   .label { @apply mb-1.5 block text-[13px] font-medium text-ink-200; }
   .app-bg { @apply bg-ink-900; }
-  .th { @apply px-4 py-2.5 text-left text-xs font-medium text-ink-400; }
+  /* tables: a quiet header band, roomy rows */
+  .th { @apply px-4 py-2.5 text-left text-2xs font-semibold uppercase tracking-[.06em] text-ink-400; }
+  thead > tr > th { @apply bg-ink-750/50; }
   .td { @apply px-4 py-3; }
   .kbd { @apply inline-flex h-5 min-w-5 items-center justify-center rounded border border-ink-600 bg-ink-800 px-1 font-sans text-2xs font-medium text-ink-400; }
+  /* the navy sidebar (same colors in both themes) */
+  .sidebar { background-color: rgb(var(--nav-bg)); border-color: rgb(var(--nav-line)); }
+  .sidebar .kbd { @apply border-white/10 bg-white/[.06] text-white/50; }
+  /* the logo's gradient, for the few brand moments (active item, avatar, sign-in panel) */
+  .brand-gradient { background-image: linear-gradient(135deg, #8b5cf6 0%, #6d5df6 45%, #3b82f6 100%); }
 }
 
 .xterm .xterm-viewport { background-color: transparent !important; }
