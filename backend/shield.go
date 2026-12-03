@@ -910,7 +910,7 @@ func (a *App) handleAdminShield(w http.ResponseWriter, r *http.Request, u *User)
 		a.shield.mu.Lock()
 		requested := a.shield.audit
 		a.shield.mu.Unlock()
-		views, running := a.exposure(a.shieldStatus(r.Context()), requested, guard)
+		views, running := a.exposure(a.shieldStatus(r.Context()), requested, guard, langOf(r))
 		if guard == nil {
 			guard = []int{}
 		}
