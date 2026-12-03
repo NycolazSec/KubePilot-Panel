@@ -46,6 +46,20 @@ export interface Me { user: User; panelName: string; version: string; twoFactorR
 export type Status = 'offline' | 'installing' | 'starting' | 'running' | 'stopping' | 'crashed' | 'sleeping';
 export interface State { status: Status; reason?: string; startedAt?: number; restarts: number; installError?: boolean; cpu: number; memory: number }
 
+export type AlertEvent = 'crash' | 'recovered' | 'disk' | 'attack' | 'node';
+export interface AlertSettings {
+  events: AlertEvent[];
+  available: AlertEvent[];
+  webhook: string; // the webhook's id ("" = none)
+  lastError: string;
+  lastSent: number;
+  canEdit: boolean;
+  mail: boolean;
+  email: string;
+  emailed: boolean;
+  shield: boolean;
+}
+
 export interface DiagFinding { id: string; severity: 'critical' | 'warning'; title: string; cause: string; fix: string; tab?: string; evidence?: string[] }
 export interface Diagnosis {
   status: Status;

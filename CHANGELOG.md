@@ -8,6 +8,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- **Alerts on Discord and by email**: each server has an *Alerts* tab. Alerts go to a Discord channel through a
+  webhook (set by whoever may change the server's settings), and by email to every user with access who turns
+  emails on for themselves. Events: crash, with the probable cause, how to fix it and the log lines from the crash
+  diagnosis; back online; disk past 90 % of its limit; an attack the anti-DDoS drops, and its end. Administrators
+  get the same for every server, plus machines that go down and come back (*Admin* → *Settings* →
+  *Administrators' alerts*). No noise: one alert per crash episode (crash loops included, at most every
+  10 minutes), a `stop` typed in the console isn't a crash, and nothing is repeated when the panel restarts. Each
+  person gets an alert once, in their language. Messages can't mention or link anything (`allowed_mentions` off,
+  Markdown escaped). The webhook's token is never shown again, and messages only ever go to `discord.com`.
+
 - **Crash diagnosis**: when a server crashes, the banner names the probable cause, and *Diagnose* (in the banner or
   the console) explains it — what happened, why, how to fix it, the log lines it rests on and a link to the tab where
   it gets fixed. The panel reads the last console lines, the previous container's too when Kubernetes restarted it,

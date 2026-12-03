@@ -347,27 +347,37 @@ func (k *Kube) ContainerLogs(ctx context.Context, id string, tail int64, previou
 	return strings.Split(string(raw), "\n")
 }
 
-// GET /api/servers/{id}/diagnosis
-func (a *App) handleDiagnosis(w http.ResponseWriter, r *http.Request, c *Ctx) {
+// crashLogs gathers what the diagnosis reads: the state, the last exit, and the last lines — the previous
+// container's when Kubernetes restarted it, then the console's history (the live container's last lines when nobody
+// watches the console: no log stream is started for it).
+func (a *App) crashLogs(ctx context.Context, id string) (State, *lastExit, []string) {
 	st := State{Status: "offline"}
-	var exit *lastExit
-	var lines []string
-	if a.kube != nil {
-		st = a.state(c.Server.ID)
-		exit = a.kube.LastExit(c.Server.ID)
-		if st.Restarts > 0 || st.Status == "crashed" {
-			lines = a.kube.ContainerLogs(r.Context(), c.Server.ID, 400, true)
-		}
+	if a.kube == nil {
+		return st, nil, nil
 	}
-	// the console's history; nobody watched the console yet: the container's last lines
-	history := a.hub(c.Server.ID).snapshot()
-	if len(history) == 0 && a.kube != nil {
-		history = a.kube.ContainerLogs(r.Context(), c.Server.ID, 600, false)
+	st = a.state(id)
+	exit := a.kube.LastExit(id)
+	var lines []string
+	if st.Restarts > 0 || st.Status == "crashed" {
+		lines = a.kube.ContainerLogs(ctx, id, 400, true)
+	}
+	var history []string
+	if h := a.peekHub(id); h != nil {
+		history = h.snapshot()
+	}
+	if len(history) == 0 {
+		history = a.kube.ContainerLogs(ctx, id, 600, false)
 	}
 	lines = append(lines, history...)
 	if len(lines) > 1500 {
 		lines = lines[len(lines)-1500:]
 	}
+	return st, exit, lines
+}
+
+// GET /api/servers/{id}/diagnosis
+func (a *App) handleDiagnosis(w http.ResponseWriter, r *http.Request, c *Ctx) {
+	st, exit, lines := a.crashLogs(r.Context(), c.Server.ID)
 	writeJSON(w, 200, map[string]any{
 		"status": st.Status, "reason": st.Reason, "restarts": st.Restarts, "lastExit": exit,
 		"lines": len(lines), "findings": diagnose(langOf(r), lines, st, exit), "at": now(),

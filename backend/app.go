@@ -43,6 +43,9 @@ type App struct {
 	s3       *s3Store     // S3 storage for new backups (nil: the panel's volume)
 	mail     *mailer      // SMTP (nil: no emails)
 
+	alertQ     chan alertJob // alerts waiting to be sent (alerts.go)
+	alertTests *rateLimiter  // test alerts per server
+
 	resetLimiter    *rateLimiter // password reset requests per IP
 	resetPerAccount *rateLimiter // reset emails per account
 	tickets         loginTickets // sign-ins waiting for their second factor
@@ -66,6 +69,7 @@ func newApp(cfg Config, db *DB, kube *Kube) *App {
 		dbHost:  dbHost{addr: cfg.DatabaseAddr, pass: cfg.DatabasePassword},
 		limiter: newRateLimiter(10, 10*time.Minute), accounts: newRateLimiter(20, 15*time.Minute), keyRate: newRateLimiter(apiRatePerMin, time.Minute),
 		resetLimiter: newRateLimiter(10, 15*time.Minute), resetPerAccount: newRateLimiter(3, time.Hour),
+		alertQ: make(chan alertJob, alertQueue), alertTests: newRateLimiter(3, time.Minute),
 	}
 }
 
@@ -83,6 +87,7 @@ func (a *App) startBackground(ctx context.Context) {
 	go a.scheduleLoop(ctx)
 	go a.sessionCleanup(ctx)
 	go a.sleepLoop(ctx)
+	go a.alertLoop(ctx)
 	go a.shieldLoop(ctx)
 }
 
@@ -415,6 +420,10 @@ func (a *App) routes() http.Handler {
 	m.HandleFunc("GET /api/servers/{id}/ws", a.srv("console", a.handleWS))
 	m.HandleFunc("GET /api/servers/{id}/console", a.srv("console", a.handleConsoleHistory))
 	m.HandleFunc("GET /api/servers/{id}/diagnosis", a.srv("console", a.handleDiagnosis))
+	m.HandleFunc("GET /api/servers/{id}/alerts", a.srv("", a.handleServerAlerts))
+	m.HandleFunc("PUT /api/servers/{id}/alerts", a.srv("settings", a.handleServerAlertsSave))
+	m.HandleFunc("PUT /api/servers/{id}/alerts/email", a.srv("", a.handleServerAlertsEmail))
+	m.HandleFunc("POST /api/servers/{id}/alerts/test", a.srv("settings", a.handleServerAlertsTest))
 	m.HandleFunc("GET /api/servers/{id}/minecraft", a.srv("console", a.handleMinecraft))
 	m.HandleFunc("POST /api/servers/{id}/minecraft/action", a.srv("console", a.handleMinecraftAction))
 	m.HandleFunc("GET /api/minecraft/avatar/{uuid}", a.authed(a.handleAvatar))
@@ -502,6 +511,10 @@ func (a *App) routes() http.Handler {
 	m.HandleFunc("PUT /api/admin/settings", a.admin(a.handleAdminSettingsSave))
 	m.HandleFunc("GET /api/admin/mail", a.admin(a.handleAdminMail))
 	m.HandleFunc("POST /api/admin/mail/test", a.admin(a.handleAdminMailTest))
+	m.HandleFunc("GET /api/admin/alerts", a.admin(a.handleAdminAlerts))
+	m.HandleFunc("PUT /api/admin/alerts", a.admin(a.handleAdminAlertsSave))
+	m.HandleFunc("PUT /api/admin/alerts/email", a.admin(a.handleAdminAlertsEmail))
+	m.HandleFunc("POST /api/admin/alerts/test", a.admin(a.handleAdminAlertsTest))
 	m.HandleFunc("GET /api/admin/activity", a.admin(a.handleAdminActivity))
 
 	m.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte("ok")) })

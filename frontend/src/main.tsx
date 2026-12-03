@@ -25,6 +25,7 @@ import Databases from './pages/server/Databases';
 import Schedules from './pages/server/Schedules';
 import Network from './pages/server/Network';
 import Startup from './pages/server/Startup';
+import Alerts from './pages/server/Alerts';
 import SubUsers from './pages/server/SubUsers';
 import ActivityPage from './pages/server/ActivityPage';
 import ServerSettings from './pages/server/ServerSettings';
@@ -102,6 +103,7 @@ function App() {
                 <Route path="schedules" element={<Schedules />} />
                 <Route path="network" element={<Network />} />
                 <Route path="startup" element={<Startup />} />
+                <Route path="alerts" element={<Alerts />} />
                 <Route path="users" element={<SubUsers />} />
                 <Route path="activity" element={<ActivityPage />} />
                 <Route path="settings" element={<ServerSettings />} />
