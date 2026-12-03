@@ -145,8 +145,11 @@ func TestTcpcatArgsAndReport(t *testing.T) {
 	if _, err := parseTcpcatOpen([]byte("nope")); err == nil {
 		t.Fatal("garbage report")
 	}
-	if ai := strings.Join(tcpcatAIArgs("/d/r.json", "fr", "/d/ai.json"), " "); ai != "ai explain /d/r.json --lang fr --from internet -j /d/ai.json" {
+	if ai := strings.Join(tcpcatAIArgs("/d/r.json", "fr", "/d/ai.json", false), " "); ai != "ai explain /d/r.json --lang fr --from internet -j /d/ai.json" {
 		t.Fatalf("AI: %s", ai)
+	}
+	if ai := strings.Join(tcpcatAIArgs("/d/r.json", "fr", "/d/ai.json", true), " "); ai != "ai explain --deep /d/r.json --lang fr --from internet -j /d/ai.json" {
+		t.Fatalf("AI, deep: %s", ai)
 	}
 }
 
@@ -161,7 +164,7 @@ const aiSample = `{"vantage":"internet","lang":"fr","story":["198.51.100.20 : 3 
 ],"to_fix":1,"to_review":1,"ok":1,"summary":"x"}`
 
 func TestParseTcpcatAI(t *testing.T) {
-	ai, err := parseTcpcatAI([]byte(aiSample), []int{22, 10250, 25565})
+	ai, err := parseTcpcatAI([]byte(aiSample), []int{22, 10250, 25565}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -178,7 +181,7 @@ func TestParseTcpcatAI(t *testing.T) {
 	if len(ai.Story) != 2 || strings.ContainsRune(ai.Story[1], 0x1b) {
 		t.Fatalf("story without control characters: %q", ai.Story)
 	}
-	if _, err := parseTcpcatAI([]byte("nope"), nil); err == nil {
+	if _, err := parseTcpcatAI([]byte("nope"), nil, false); err == nil {
 		t.Fatal("garbage")
 	}
 	if c := clip(strings.Repeat("é", 10), 5); c != "éé…" {
@@ -186,6 +189,42 @@ func TestParseTcpcatAI(t *testing.T) {
 	}
 	if langs := aiLangs(); langs[0] != "en" || !slices.Contains(langs, "fr") {
 		t.Fatalf("langs: %v", langs)
+	}
+}
+
+// What `tcpcat ai explain --deep -j` adds (tcpcat 1.11, against a k3s machine), trimmed.
+const aiDeepSample = `{"vantage":"internet","lang":"fr","story":["57.129.112.135 : 5 ouverts."],
+"findings":[
+ {"host":"57.129.112.135","port":6443,"service":{"id":"kube-apiserver","name":"Serveur d'API Kubernetes","source":"probe","confidence":0.8,"refined":"https"},"exposure":"private","severity":"high","verdict":"fix",
+  "title":"Serveur d'API Kubernetes est joignable depuis Internet","why":"w","fix":"Fermez le port 6443 à Internet.","evidence":["port 6443 ouvert (SYN-ACK reçu)"],
+  "checks":[{"kind":"ok","text":"négocie TLS 1.3 avec un échange de clés post-quantique"}]},
+ {"host":"57.129.112.135","port":443,"service":{"name":"Serveur web (HTTPS)"},"exposure":"public","severity":"info","verdict":"ok","title":"Serveur web (HTTPS) est public, c'est normal",
+  "checks":[{"kind":"note","text":"sert le certificat par défaut de Traefik"},{"kind":"strange","text":"x"},{"kind":"OK","text":""}]}
+],"to_fix":1,"to_review":0,"ok":1,"summary":"1 à corriger, 0 à vérifier, 1 normaux.",
+"profile":["57.129.112.135 : une machine avec des serveurs Minecraft, sous Kubernetes (k3s), sur Debian 13."],
+"good":["6443 (Serveur d'API Kubernetes) : négocie TLS 1.3 avec un échange de clés post-quantique"],
+"plan":[{"severity":"high","where":"57.129.112.135:6443","text":"Serveur d'API Kubernetes est joignable depuis Internet → Fermez le port 6443 à Internet."},{"severity":"???","where":"x","text":"y"},{"severity":"low","where":"z","text":""}]}`
+
+func TestParseTcpcatAIDeep(t *testing.T) {
+	ai, err := parseTcpcatAI([]byte(aiDeepSample), []int{443, 6443}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !ai.Deep || len(ai.Profile) != 1 || !strings.Contains(ai.Profile[0], "k3s") || len(ai.Good) != 1 {
+		t.Fatalf("profile and good: %+v", ai)
+	}
+	if len(ai.Plan) != 2 || ai.Plan[0].Severity != "high" || ai.Plan[0].Where != "57.129.112.135:6443" || ai.Plan[1].Severity != "info" {
+		t.Fatalf("plan (unknown severity made safe, empty steps dropped): %+v", ai.Plan)
+	}
+	if c := ai.finding(6443).Checks; len(c) != 1 || c[0].Kind != "ok" {
+		t.Fatalf("checks: %+v", c)
+	}
+	if c := ai.finding(443).Checks; len(c) != 2 || c[0].Kind != "note" || c[1].Kind != "note" {
+		t.Fatalf("unknown check kinds are notes, empty ones dropped: %+v", c)
+	}
+	// the same output read as a quick run (an agent from before --deep): no deep parts
+	if quick, _ := parseTcpcatAI([]byte(aiDeepSample), []int{443, 6443}, false); quick.Deep || quick.Plan != nil || quick.finding(6443).Checks != nil {
+		t.Fatalf("quick: %+v", quick)
 	}
 }
 
@@ -249,19 +288,20 @@ func TestRunAudit(t *testing.T) {
 		},
 	})
 	probed := map[string][]int{}
-	ag := &shieldAgent{cs: cs, ns: "srv", node: "node-a", probe: func(_ context.Context, addr string, ports []int) (probeResult, error) {
-		probed[addr] = ports
+	deep := false
+	ag := &shieldAgent{cs: cs, ns: "srv", node: "node-a", probe: func(_ context.Context, addr string, ports []int, d bool) (probeResult, error) {
+		probed[addr], deep = ports, d
 		if addr == "2001:db8::20" {
 			return probeResult{}, errors.New("tcpcat: no answer")
 		}
 		return probeResult{Open: []int{22, 9000}, AI: map[string]*aiReport{"en": {Findings: []aiFinding{{Port: 22, Verdict: "review"}}}}}, nil
 	}}
 	c := guardConfig()
-	c.Audit = 7
+	c.Audit, c.AuditDeep = 7, true
 	ag.runAudit(context.Background(), c)
 	rep := ag.lastAudit()
-	if rep == nil || rep.ID != 7 || rep.Finished == 0 || len(rep.Results) != 2 {
-		t.Fatalf("report: %+v", rep)
+	if rep == nil || rep.ID != 7 || rep.Finished == 0 || len(rep.Results) != 2 || !rep.Deep || !deep {
+		t.Fatalf("report: %+v (deep asked: %v)", rep, deep)
 	}
 	if _, self := probed["192.0.2.10"]; self || !slices.Contains(probed["198.51.100.20"], 9000) {
 		t.Fatalf("only the other machine, on what it listens on: %v", probed)

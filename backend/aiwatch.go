@@ -21,26 +21,37 @@ const (
 	exposureFirst    = 5 * time.Minute // after the panel starts, the agents report first
 	exposureTick     = time.Minute
 	exposureAutoKey  = "exposure_auto"
+	exposureDeepKey  = "exposure_deep"
 	exposureAlertKey = "exposure_alerted"
 	exposureAlertMax = 10 // ports listed in one alert
 )
 
-func (db *DB) exposureAuto() bool {
+// onSetting: a setting that is on unless turned off.
+func (db *DB) onSetting(key string) bool {
 	var v string
-	if db.QueryRow(`SELECT value FROM settings WHERE key=?`, exposureAutoKey).Scan(&v) == nil {
+	if db.QueryRow(`SELECT value FROM settings WHERE key=?`, key).Scan(&v) == nil {
 		return v != "off"
 	}
 	return true
 }
 
-func (db *DB) setExposureAuto(on bool) error {
+func (db *DB) setOnSetting(key string, on bool) error {
 	v := "on"
 	if !on {
 		v = "off"
 	}
-	_, err := db.Exec(`INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, exposureAutoKey, v)
+	_, err := db.Exec(`INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, key, v)
 	return err
 }
+
+// exposureAuto: the check runs every day by itself.
+func (db *DB) exposureAuto() bool            { return db.onSetting(exposureAutoKey) }
+func (db *DB) setExposureAuto(on bool) error { return db.setOnSetting(exposureAutoKey, on) }
+
+// exposureDeep: tcpcat's AI takes its time (`ai explain --deep`): it verifies each hypothesis with read-only
+// follow-up probes, profiles the machine and plans the fixes. A few minutes instead of a few seconds.
+func (db *DB) exposureDeep() bool            { return db.onSetting(exposureDeepKey) }
+func (db *DB) setExposureDeep(on bool) error { return db.setOnSetting(exposureDeepKey, on) }
 
 // exposureAlerted: the ports the last alert was about ("node addr port"), so the next runs only tell what is new.
 func (db *DB) exposureAlerted() []string {
@@ -95,6 +106,7 @@ type exposureSummary struct {
 	At        int64 `json:"at"` // when the newest result came (0: none)
 	Running   bool  `json:"running"`
 	Auto      bool  `json:"auto"`
+	Deep      bool  `json:"deep"`
 }
 
 func summarize(views []exposureView) (s exposureSummary) {
@@ -141,14 +153,16 @@ func (a *App) exposureSummary(ctx context.Context) exposureSummary {
 	st := a.exposureState(ctx)
 	views, running := a.exposureViews(st, "en")
 	s := summarize(views)
-	s.Available, s.Machines, s.Running, s.Auto = len(st.machines) >= 2, len(st.machines), running, a.db.exposureAuto()
+	s.Available, s.Machines, s.Running, s.Auto, s.Deep = len(st.machines) >= 2, len(st.machines), running, a.db.exposureAuto(), a.db.exposureDeep()
 	return s
 }
 
-// requestAudit asks every agent to check the other machines (POST /api/admin/firewall/audit, or the daily run).
+// requestAudit asks every agent to check the other machines (POST /api/admin/firewall/audit, or the daily run), as
+// deep as the setting says.
 func (a *App) requestAudit() int64 {
+	deep := a.db.exposureDeep()
 	a.shield.mu.Lock()
-	a.shield.audit = time.Now().UnixMilli()
+	a.shield.audit, a.shield.deep = time.Now().UnixMilli(), deep
 	id := a.shield.audit
 	a.shield.mu.Unlock()
 	a.shieldChanged()
@@ -271,19 +285,29 @@ func (a *App) exposureAlert(st exposureState, views []exposureView) {
 	}})
 }
 
-// PUT /api/admin/firewall/audit {auto}: the daily run on or off.
+// PUT /api/admin/firewall/audit {auto, deep}: the daily run on or off, the deep analysis on or off.
 func (a *App) handleAdminExposureAuto(w http.ResponseWriter, r *http.Request, u *User) {
 	var in struct {
 		Auto *bool `json:"auto"`
+		Deep *bool `json:"deep"`
 	}
-	if err := readJSON(r, &in); err != nil || in.Auto == nil {
-		writeErr(w, r, errCode(400, "Say whether the check runs by itself: auto true or false"))
+	if err := readJSON(r, &in); err != nil || in.Auto == nil && in.Deep == nil {
+		writeErr(w, r, errCode(400, "Say whether the check runs by itself (auto) or deep (deep): true or false"))
 		return
 	}
-	if err := a.db.setExposureAuto(*in.Auto); err != nil {
-		writeErr(w, r, err)
-		return
+	for _, s := range []struct {
+		v   *bool
+		set func(bool) error
+		act string
+	}{{in.Auto, a.db.setExposureAuto, "admin.firewall.audit.auto"}, {in.Deep, a.db.setExposureDeep, "admin.firewall.audit.deep"}} {
+		if s.v == nil {
+			continue
+		}
+		if err := s.set(*s.v); err != nil {
+			writeErr(w, r, err)
+			return
+		}
+		a.db.LogActivity("", u, clientIP(r), s.act, fmt.Sprint(*s.v))
 	}
-	a.db.LogActivity("", u, clientIP(r), "admin.firewall.audit.auto", fmt.Sprint(*in.Auto))
-	writeJSON(w, 200, map[string]bool{"auto": *in.Auto})
+	writeJSON(w, 200, map[string]bool{"auto": a.db.exposureAuto(), "deep": a.db.exposureDeep()})
 }

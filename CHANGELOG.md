@@ -15,6 +15,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   alert on Discord and by email (new event *Port to close*, on by default, also for panels whose alerts were set
   up before it existed). *Admin* → *Overview* shows the latest check in three numbers.
 
+- **Deep analysis by tcpcat's AI** (*Admin* → *tcpcat AI* → *Deep analysis*, on by default): the AI takes its time
+  (`tcpcat ai explain --deep`). It verifies each hypothesis with read-only follow-up probes (TLS, SSH, HTTP),
+  describes each machine, lists what is done right and plans the fixes, most urgent first. Each port shows what the
+  AI checked. A check then takes a few minutes instead of a few seconds; turned off, the quick analysis is back.
+
 - **Move a server to another machine in one click** (*Admin* → *Servers* → ⇄, with several machines). The page
   lists the machines with their free memory and why one can't take the server. The server stops, and a new volume
   is created on the target machine. Its files are streamed there by the node agents, with owners, modes, times and

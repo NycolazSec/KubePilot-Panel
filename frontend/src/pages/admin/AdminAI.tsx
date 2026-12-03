@@ -9,6 +9,18 @@ import { dateTime } from '../../lib/format';
 
 const day = 24 * 3600;
 
+function Option({ title, checked, onChange, children }: { title: string; checked: boolean; onChange: (v: boolean) => void; children: React.ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-6 px-4 py-3">
+      <div className="min-w-0">
+        <p className="text-[13px] font-medium text-ink-100">{title}</p>
+        <p className="mt-0.5 max-w-3xl text-xs text-ink-400">{children}</p>
+      </div>
+      <Toggle checked={checked} onChange={onChange} />
+    </div>
+  );
+}
+
 /** Admin → tcpcat AI: what each machine exposes to the Internet and what tcpcat's AI makes of it, checked every day. */
 export default function AdminAI() {
   const { toast } = useUI();
@@ -38,9 +50,9 @@ export default function AdminAI() {
   const run = async () => {
     try { await post('/admin/firewall/audit', {}); reload(true); } catch (e: any) { toast(e.message, 'err'); }
   };
-  const setAuto = async (auto: boolean) => {
+  const setOption = async (opt: { auto?: boolean; deep?: boolean }) => {
     setBusy(true);
-    try { await put('/admin/firewall/audit', { auto }); reload(true); } catch (e: any) { toast(e.message, 'err'); } finally { setBusy(false); }
+    try { await put('/admin/firewall/audit', opt); reload(true); } catch (e: any) { toast(e.message, 'err'); } finally { setBusy(false); }
   };
   return (
     <div className="space-y-5">
@@ -50,15 +62,14 @@ export default function AdminAI() {
         {machines < 2 ? <p className="max-w-3xl text-[13px] text-ink-400">{t('fw.auditOneMachine')}</p> : (
           <>
             <ExposureCounts fix={s.fix} review={s.review} ok={s.ok} />
-            <div className="mt-5 flex items-start justify-between gap-6 rounded-md border border-ink-700 bg-ink-900 px-4 py-3">
-              <div className="min-w-0">
-                <p className="text-[13px] font-medium text-ink-100">{t('ai.daily')}</p>
-                <p className="mt-0.5 max-w-3xl text-xs text-ink-400">
-                  {exposure.auto ? (s.at ? t('ai.dailyNext', { date: dateTime(s.at + day) }) : t('ai.dailySoon')) : t('ai.dailyOff')}{' '}
-                  {t('ai.alertHint')} <Link to="/admin/settings" className="text-brand-400 hover:underline">{t('ai.alertLink')}</Link>
-                </p>
-              </div>
-              <Toggle checked={exposure.auto} onChange={(v) => { if (!busy) void setAuto(v); }} />
+            <div className="mt-5 divide-y divide-ink-700 rounded-md border border-ink-700 bg-ink-900">
+              <Option title={t('ai.daily')} checked={exposure.auto} onChange={(auto) => { if (!busy) void setOption({ auto }); }}>
+                {exposure.auto ? (s.at ? t('ai.dailyNext', { date: dateTime(s.at + day) }) : t('ai.dailySoon')) : t('ai.dailyOff')}{' '}
+                {t('ai.alertHint')} <Link to="/admin/settings" className="text-brand-400 hover:underline">{t('ai.alertLink')}</Link>
+              </Option>
+              <Option title={t('ai.deep')} checked={exposure.deep} onChange={(deep) => { if (!busy) void setOption({ deep }); }}>
+                {exposure.deep ? t('ai.deepOn') : t('ai.deepOff')}
+              </Option>
             </div>
           </>
         )}
