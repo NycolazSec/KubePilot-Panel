@@ -279,6 +279,42 @@ type volEnd struct {
 func (e volEnd) local() bool { return e.Path != "" }
 
 // countingReader reports the bytes going through.
+// pacedReader reads at most rate bytes a second (0 = no limit), in small chunks, so the stream has no bursts.
+type pacedReader struct {
+	ctx   context.Context
+	r     io.Reader
+	rate  int64
+	start time.Time
+	n     int64
+}
+
+const pacedChunk = 64 << 10
+
+func (p *pacedReader) Read(b []byte) (int, error) {
+	if p.rate <= 0 {
+		return p.r.Read(b)
+	}
+	if p.start.IsZero() {
+		p.start = time.Now()
+	}
+	if len(b) > pacedChunk {
+		b = b[:pacedChunk]
+	}
+	// the bytes already read are due at start + n/rate: wait for that
+	if d := time.Until(p.start.Add(time.Duration(float64(p.n) / float64(p.rate) * float64(time.Second)))); d > 0 {
+		t := time.NewTimer(d)
+		select {
+		case <-p.ctx.Done():
+			t.Stop()
+			return 0, p.ctx.Err()
+		case <-t.C:
+		}
+	}
+	n, err := p.r.Read(b)
+	p.n += int64(n)
+	return n, err
+}
+
 type countingReader struct {
 	r  io.Reader
 	fn func(int64)
@@ -293,7 +329,9 @@ func (c countingReader) Read(b []byte) (int, error) {
 }
 
 // copyVolume copies src into the empty dst and returns what was copied, verified end to end.
-func copyVolume(ctx context.Context, pool *nodePool, src, dst volEnd, progress func(int64)) (tarStats, error) {
+// rate caps the stream in bytes a second (0 = as fast as it goes): some hosts' anti-DDoS cuts the link between two
+// machines when one sends to the other at full speed.
+func copyVolume(ctx context.Context, pool *nodePool, src, dst volEnd, rate int64, progress func(int64)) (tarStats, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	if (!src.local() || !dst.local()) && pool == nil {
@@ -328,7 +366,7 @@ func copyVolume(ctx context.Context, pool *nodePool, src, dst volEnd, progress f
 		context.AfterFunc(ctx, func() { s.Close() })
 		stream, srcDone = out, func() error { return agentWait(s, stderr) }
 	}
-	stream = countingReader{stream, progress}
+	stream = &pacedReader{ctx: ctx, r: countingReader{stream, progress}, rate: rate}
 
 	// …that the destination reads
 	var st tarStats

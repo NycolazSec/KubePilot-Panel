@@ -1,6 +1,11 @@
 package main
 
-import "testing"
+import (
+	"errors"
+	"fmt"
+	"strings"
+	"testing"
+)
 
 func TestServerVolumeClaim(t *testing.T) {
 	app, db := newTestApp(t, false)
@@ -72,5 +77,34 @@ func TestFilesLockedDuringTransfer(t *testing.T) {
 	updateTransfer(transfers.m["mv1"], func(t *transferState) { t.Phase, t.Ended = "done", now() })
 	if err := transferring("mv1"); err != nil || transferring("other") != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestTransferRateAndCopyErrors(t *testing.T) {
+	_, db := newTestApp(t, false)
+	if db.transferRate() != defaultTransferRate {
+		t.Fatalf("default %d", db.transferRate())
+	}
+	if err := db.setTransferRate(0); err != nil || db.transferRate() != 0 {
+		t.Fatalf("no limit: %d %v", db.transferRate(), err)
+	}
+	_ = db.setTransferRate(25)
+	if db.transferRate() != 25 {
+		t.Fatal(db.transferRate())
+	}
+	ctx := t.Context()
+	// a lost connection is explained; a damaged copy or an API error stays as it is
+	lost := copyError(ctx, errors.New("wait: remote command exited without exit status or exit signal"), "node-b", 10)
+	if !strings.Contains(lost.Error(), "lost during the copy") || !strings.Contains(trErr("fr", lost), "node-b") || !strings.Contains(trErr("fr", lost), "débit plus bas") {
+		t.Fatalf("lost: %v / %s", lost, trErr("fr", lost))
+	}
+	if e := copyError(ctx, errors.New("EOF"), "node-b", 0); !strings.Contains(trErr("en", e), "set a speed limit") {
+		t.Fatal(trErr("en", e))
+	}
+	if e := copyError(ctx, fmt.Errorf("x: %w", errTarMismatch), "node-b", 10); !errors.Is(e, errTarMismatch) {
+		t.Fatal(e)
+	}
+	if e := copyError(ctx, errCode(409, "Transfers need Kubernetes"), "node-b", 10); trErr("en", e) != "Transfers need Kubernetes" {
+		t.Fatal(trErr("en", e))
 	}
 }
