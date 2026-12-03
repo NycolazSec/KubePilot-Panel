@@ -46,6 +46,17 @@ export interface Me { user: User; panelName: string; version: string; twoFactorR
 export type Status = 'offline' | 'installing' | 'starting' | 'running' | 'stopping' | 'crashed' | 'sleeping';
 export interface State { status: Status; reason?: string; startedAt?: number; restarts: number; installError?: boolean; cpu: number; memory: number }
 
+export interface DiagFinding { id: string; severity: 'critical' | 'warning'; title: string; cause: string; fix: string; tab?: string; evidence?: string[] }
+export interface Diagnosis {
+  status: Status;
+  reason?: string;
+  restarts: number;
+  lastExit?: { reason?: string; code: number; at?: number } | null;
+  lines: number;
+  findings: DiagFinding[];
+  at: number;
+}
+
 export interface Allocation { port: number; serverId: string; protocol: string; name: string; targetPort: number; isPrimary: boolean; notes: string; host?: boolean; node?: string }
 
 export interface Server {

@@ -4,10 +4,11 @@ import { SearchAddon } from '@xterm/addon-search';
 import { WebLinksAddon } from '@xterm/addon-web-links';
 import { Terminal } from '@xterm/xterm';
 import clsx from 'clsx';
-import { ChevronRight, Cpu, Download, Eraser, HardDrive, MemoryStick, Search, Timer, Users } from 'lucide-react';
+import { ChevronRight, Cpu, Download, Eraser, HardDrive, MemoryStick, Search, Stethoscope, Timer, Users } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { IconButton, useUI } from '../../components/ui';
 import { bytes, cpuPct, duration } from '../../lib/format';
+import { DiagnosisModal } from './Diagnosis';
 import { useServer } from './ServerLayout';
 import PlayerHead from '../../components/minecraft/PlayerHead';
 import { get } from '../../api';
@@ -79,6 +80,7 @@ export default function Console() {
   const [hist, setHist] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]'); } catch { return []; } });
   const [hIdx, setHIdx] = useState(-1);
   const [showSearch, setShowSearch] = useState(false);
+  const [diag, setDiag] = useState(false);
   const [needle, setNeedle] = useState('');
   const [cpuHist, setCpuHist] = useState<number[]>([]);
   const [memHist, setMemHist] = useState<number[]>([]);
@@ -174,6 +176,7 @@ export default function Console() {
             )}
             <IconButton title={t('common.search')} onClick={() => setShowSearch(!showSearch)}><Search className="h-4 w-4" /></IconButton>
             <IconButton title={t('console.downloadLogs')} onClick={download}><Download className="h-4 w-4" /></IconButton>
+            <IconButton title={t('diag.button')} onClick={() => setDiag(true)}><Stethoscope className="h-4 w-4" /></IconButton>
             <IconButton title={t('console.clear')} onClick={() => term.current?.clear()}><Eraser className="h-4 w-4" /></IconButton>
           </div>
         </div>
@@ -200,6 +203,7 @@ export default function Console() {
           sub={state.restarts ? tn('console.autoRestarts', state.restarts) : undefined} />
         {server.features?.some((f) => f.startsWith('minecraft')) && can('console') && <PlayersStat />}
       </div>
+      <DiagnosisModal open={diag} onClose={() => setDiag(false)} />
     </div>
   );
 }

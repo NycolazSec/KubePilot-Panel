@@ -8,6 +8,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- **Crash diagnosis**: when a server crashes, the banner names the probable cause, and *Diagnose* (in the banner or
+  the console) explains it — what happened, why, how to fix it, the log lines it rests on and a link to the tab where
+  it gets fixed. The panel reads the last console lines, the previous container's too when Kubernetes restarted it,
+  and how it last exited, and recognises about thirty known failures: out of memory (OOMKilled, Java heap), wrong Java
+  version, port already in use, Minecraft EULA, plugins and mods missing a dependency or failing to load, watchdog,
+  crash reports, damaged world, lag, full disk, permissions, missing jar, Python and Node.js modules, syntax errors,
+  invalid Discord token or intents, wrong processor, unreachable private address, image errors. Computed offline by
+  the panel: no AI service sees the logs. In English and French.
+
 - **Statistics tab** on every server: CPU, memory, disk and (Minecraft) players over the last hour, 6 hours, 24 hours
   or 7 days, with averages, peaks and the share of time the server was online; hover or arrow keys for exact values,
   a table view, gaps when the server was off. One sample a minute while a server runs, kept 8 days in the panel's

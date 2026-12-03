@@ -7,6 +7,7 @@ import PowerButtons from '../../components/PowerButtons';
 import { Badge, ErrorBox, Loading, StatusPill, useUI } from '../../components/ui';
 import { copy, duration } from '../../lib/format';
 import TemplateIcon from '../../components/TemplateIcon';
+import { CrashBanner } from './Diagnosis';
 import { lang, t } from '../../i18n';
 
 type LineListener = (line: string | null) => void; // null = reset (history reloaded)
@@ -181,9 +182,7 @@ export default function ServerLayout() {
         </div>
         {can('power') && !server.suspended && <PowerButtons id={server.id} status={state.status} />}
       </div>
-      {state.reason && state.status !== 'running' && (
-        <div className={clsx('mb-4 rounded-md border px-3 py-2 text-xs', state.status === 'crashed' ? 'border-red-500/30 bg-red-500/[.07] text-red-200' : 'border-amber-500/30 bg-amber-500/[.07] text-amber-200')}>{state.reason}</div>
-      )}
+      <CrashBanner />
       {state.installError && state.status === 'offline' && (
         <div className="mb-4 rounded-md border border-red-500/30 bg-red-500/[.07] px-3 py-2 text-xs text-red-200">{t('server.installFailed')}</div>
       )}

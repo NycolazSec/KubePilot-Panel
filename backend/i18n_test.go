@@ -39,7 +39,7 @@ func userMessages(t *testing.T) map[string]string {
 				switch fn.Name {
 				case "errCode", "tr":
 					arg = 1
-				case "warn":
+				case "warn", "msg":
 					arg = 0
 				}
 			case *ast.SelectorExpr:
