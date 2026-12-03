@@ -39,6 +39,7 @@ import AdminTemplates from './pages/admin/AdminTemplates';
 import AdminSettings from './pages/admin/AdminSettings';
 import AdminActivity from './pages/admin/AdminActivity';
 import AdminFirewall from './pages/admin/AdminFirewall';
+import AdminAI from './pages/admin/AdminAI';
 import AdminNodes from './pages/admin/AdminNodes';
 
 applyTheme(); // before the first render: no flash of the wrong theme
@@ -122,6 +123,7 @@ function App() {
                   <Route path="settings" element={<AdminSettings />} />
                   <Route path="nodes" element={<AdminNodes />} />
                   <Route path="firewall" element={<AdminFirewall />} />
+                  <Route path="ai" element={<AdminAI />} />
                   <Route path="activity" element={<AdminActivity />} />
                 </Route>
               )}

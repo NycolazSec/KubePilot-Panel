@@ -569,7 +569,7 @@ func nftScript(table string, c *ShieldConfig, stale []string) string {
 		// the cluster's own ports: the machine itself and the nodes, except the audit's probes (exposure.go)
 		w(`add rule %s pre tcp dport @guard_ports iif "lo" accept`, T)
 		w("add rule %s pre tcp dport @guard_ports ip saddr @nodes tcp sport != %d accept", T, auditSourcePort)
-		w("add rule %s pre tcp dport @guard_ports ip6 saddr @nodes6 accept", T)
+		w("add rule %s pre tcp dport @guard_ports ip6 saddr @nodes6 tcp sport != %d accept", T, auditSourcePort)
 		w(`add rule %s pre tcp dport @guard_ports counter name "cluster" drop`, T)
 	}
 	w("add rule %s pre meta nfproto ipv4 tcp dport @tcp_ports jump game_tcp", T)
@@ -918,7 +918,8 @@ func (a *App) handleAdminShield(w http.ResponseWriter, r *http.Request, u *User)
 			machines = []ClusterNode{}
 		}
 		out["guard"] = map[string]any{"ports": guard, "machines": machines, "joinOpenUntil": joinUntil, "clusterPorts": clusterPorts}
-		out["exposure"] = map[string]any{"results": views, "running": running, "requested": requested}
+		out["exposure"] = map[string]any{"results": views, "running": running, "requested": requested, "auto": a.db.exposureAuto(),
+			"summary": summarize(views)}
 	}
 	writeJSON(w, 200, out)
 }

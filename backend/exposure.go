@@ -41,9 +41,10 @@ import (
 // with service detection (-sV), then has tcpcat's offline AI (`tcpcat ai explain`) judge each open port, in every
 // language of the interface: verdict (fix, review, ok), why, how to fix it, and the evidence it rests on. Service
 // detection looks known vulnerabilities up on OSV.dev (product and version only, never an address).
-// IPv4 probes are SYNs from a reserved source port (auditSourcePort), which the guard treats like any Internet
-// address, so what the audit finds open is what the Internet finds open. IPv6 needs no trick: the nodes talk over
-// IPv4, so no IPv6 address is trusted. Only ports something listens on, plus the servers' and a few usual ones, are
+// Probes leave from a reserved source port (auditSourcePort), which the guard treats like any Internet address, so
+// what the audit finds open is what the Internet finds open: SYNs over IPv4, connections over IPv6 (tcpcat's raw
+// engine is IPv4 only), whose source port the guard checks too, since the machines' IPv6 addresses are trusted.
+// Only ports something listens on, plus the servers' and a few usual ones, are
 // probed: a few dozen packets per machine, not a scan of the whole range, which a host's anti-abuse could flag.
 
 const (
@@ -196,11 +197,7 @@ func (a *App) handleAdminShieldAudit(w http.ResponseWriter, r *http.Request, u *
 		writeErr(w, r, errCode(400, "The audit needs at least two machines: each one checks the others from the outside"))
 		return
 	}
-	a.shield.mu.Lock()
-	a.shield.audit = time.Now().UnixMilli()
-	id := a.shield.audit
-	a.shield.mu.Unlock()
-	a.shieldChanged()
+	id := a.requestAudit()
 	a.db.LogActivity("", u, clientIP(r), "admin.firewall.audit", "")
 	writeJSON(w, 202, map[string]int64{"audit": id})
 }
@@ -277,8 +274,7 @@ func (a *App) exposure(statuses []shieldNodeStatus, requested int64, guard []int
 			for _, p := range res.Open {
 				ep := exposedPort{Port: p, Kind: portKind(p, game, a.cfg.SFTPPort, g), AI: ai.finding(p)}
 				switch {
-				case ep.Kind == "cluster" || ep.Kind == "other" && (ep.AI == nil || ep.AI.Verdict != "ok"),
-					ep.AI != nil && ep.AI.Verdict == "fix":
+				case ep.toFix():
 					v.Problems++
 				case ep.AI != nil && ep.AI.Verdict == "review":
 					v.Review++
@@ -537,13 +533,13 @@ func auditPorts(listening []int, c *ShieldConfig, node string) []int {
 	return ports
 }
 
-// tcpcatArgs: a SYN probe from the audit's source port over IPv4; a connect probe over IPv6 (tcpcat's raw engine is
-// IPv4 only, and no IPv6 address is trusted anyway).
+// tcpcatArgs: from the audit's source port, a SYN probe over IPv4, a connect probe over IPv6 (tcpcat's raw engine
+// is IPv4 only).
 func tcpcatArgs(addr string, ports []int, out string) []string {
 	list := strings.Join(intStrings(ports), ",")
 	scan := []string{"-sS", "-g", strconv.Itoa(auditSourcePort)}
 	if ip, err := netip.ParseAddr(addr); err == nil && ip.Is6() {
-		scan = []string{"-sT"}
+		scan = []string{"-sT", "-g", strconv.Itoa(auditSourcePort)}
 	}
 	return slices.Concat(scan, []string{"-sV", "-Pn", "--open", "-T", "4", "--rate", "200", "-p", list, "-j", out, addr})
 }

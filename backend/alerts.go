@@ -40,8 +40,8 @@ const (
 
 var (
 	serverAlertEvents = []string{"crash", "recovered", "disk", "attack"}
-	adminAlertEvents  = []string{"crash", "recovered", "disk", "attack", "node"}
-	defaultAdminAlert = []string{"attack", "node"}
+	adminAlertEvents  = []string{"crash", "recovered", "disk", "attack", "node", "exposure"}
+	defaultAdminAlert = []string{"attack", "node", "exposure"}
 )
 
 const alertSchema = `
@@ -288,7 +288,7 @@ func postDiscord(ctx context.Context, ref string, body []byte) error {
 // ---------- Sending
 
 type alertJob struct {
-	topic  string  // the event people subscribe to: crash, recovered, disk, attack, node
+	topic  string  // the event people subscribe to: crash, recovered, disk, attack, node, exposure
 	server *Server // nil: about the cluster
 	render func(lang string) alertMsg
 }

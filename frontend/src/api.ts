@@ -46,7 +46,7 @@ export interface Me { user: User; panelName: string; version: string; twoFactorR
 export type Status = 'offline' | 'installing' | 'starting' | 'running' | 'stopping' | 'crashed' | 'sleeping';
 export interface State { status: Status; reason?: string; startedAt?: number; restarts: number; installError?: boolean; cpu: number; memory: number }
 
-export type AlertEvent = 'crash' | 'recovered' | 'disk' | 'attack' | 'node';
+export type AlertEvent = 'crash' | 'recovered' | 'disk' | 'attack' | 'node' | 'exposure';
 export interface AlertSettings {
   events: AlertEvent[];
   available: AlertEvent[];
@@ -109,8 +109,10 @@ export interface ShieldInfo {
   effective: { tcpRate: number; conns: number; udpRate: number; banMinutes: number };
   nodes?: ShieldNode[]; counters?: Record<string, number>; bans?: { ip: string; expires: number }[]; banCount?: number; since?: number; ports?: number; router?: boolean;
   guard?: { ports: number[]; machines: { name: string; addrs: string[] }[]; joinOpenUntil: number; clusterPorts: number[] };
-  exposure?: { results: ExposureResult[]; running: boolean; requested: number };
+  exposure?: { results: ExposureResult[]; running: boolean; requested: number; auto: boolean; summary: ExposureSummary };
 }
+/** The latest exposure check in a few numbers (Admin → Overview, Admin → tcpcat AI). */
+export interface ExposureSummary { available?: boolean; machines?: number; fix: number; review: number; ok: number; at: number; running?: boolean; auto?: boolean }
 export type ExposedKind = 'game' | 'panel' | 'sftp' | 'ssh' | 'cluster' | 'other';
 /** tcpcat's AI on one open port (`tcpcat ai explain`), in the interface's language. */
 export interface AIFinding { port: number; service?: string; verdict: 'fix' | 'review' | 'ok'; severity: 'critical' | 'high' | 'medium' | 'low' | 'info'; title: string; why?: string; fix?: string; evidence?: string[] }

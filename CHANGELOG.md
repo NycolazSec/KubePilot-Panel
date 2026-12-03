@@ -8,6 +8,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- **tcpcat AI page** (*Admin* → *tcpcat AI*): what each machine exposes to the Internet, with tcpcat's AI verdict on
+  every open port (to fix, to review, as expected), why, and how to fix it. The check now runs **every day by
+  itself**, and again soon after the firewall agents restart, since they keep their results in memory. It can be
+  turned off on the page. When the AI finds a port to close that it hadn't reported yet, the administrators get an
+  alert on Discord and by email (new event *Port to close*, on by default, also for panels whose alerts were set
+  up before it existed). *Admin* → *Overview* shows the latest check in three numbers.
+
 - **Move a server to another machine in one click** (*Admin* → *Servers* → ⇄, with several machines). The page
   lists the machines with their free memory and why one can't take the server. The server stops, and a new volume
   is created on the target machine. Its files are streamed there by the node agents, with owners, modes, times and
@@ -106,6 +113,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Fresh installs with ufw also open 6443/tcp, 10250/tcp and 51820/udp, so the main machine is ready for more.
 
 ### Fixed
+
+- **Exposure check over IPv6**: the cluster port guard trusts the machines' own IPv6 addresses, so a check over
+  IPv6 reported the kubelet (10250) and some cluster ports open to the Internet when only the machines could reach
+  them. IPv6 probes now leave from the check's reserved source port, which the guard treats like any Internet
+  address, as IPv4 probes already did. Unknown ports that tcpcat's AI only says to review no longer count as ports
+  to fix.
 
 - `deploy.sh` sends the image it builds to the other nodes (`KUBEPILOT_EXTRA_NODES`, over SSH).
 - `install.sh add-node`: WireGuard detected (no false "unencrypted" warning), ufw rules for the new machine's IP only;
