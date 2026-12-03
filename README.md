@@ -29,6 +29,7 @@ volume and `NodePort` service, and the panel drives the cluster through the Kube
 | File manager: CodeMirror editor, drag & drop upload, zip download, archive / extract | Users & roles, two-factor authentication (TOTP + recovery codes), password reset by email, editable templates with JSON import/export |
 | | **Pterodactyl / Pelican eggs**: import from a catalog of ~300 games and apps, a link or a file |
 | Backups: create, restore, download, lock, automatic rotation — on the panel's volume or **S3** (optionally encrypted) | Settings: panel name, public address, port range, timezone |
+| **Alerts on Discord and by email**: crash (with its probable cause), back online, disk almost full, attack; machines down for admins | |
 | Cron schedules: commands, power actions, backups | Global activity log |
 | **Firewall** per server: block addresses, or only let some in | **Anti-DDoS** (optional): limits per source IP on the game ports, automatic bans, "under attack" mode, packets dropped by reason, bans and global rules in *Admin* → *Firewall* |
 | | **Exposure check with tcpcat's AI**: each machine checks the others from the outside, and [tcpcat](https://tcpcat.io)'s offline AI says for each open port whether to fix it, why and how, with the evidence |

@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { Activity, CalendarClock, ChartLine, Gamepad2, Puzzle, ChevronRight, Copy, Database, Folder, History, Network as NetIcon, Settings, SquareTerminal, Users, Wrench } from 'lucide-react';
+import { Activity, Bell, CalendarClock, ChartLine, Gamepad2, Puzzle, ChevronRight, Copy, Database, Folder, History, Network as NetIcon, Settings, SquareTerminal, Users, Wrench } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useParams } from 'react-router-dom';
 import { get, Server, State } from '../../api';
@@ -144,6 +144,7 @@ export default function ServerLayout() {
     { to: 'schedules', label: t('tab.schedules'), icon: CalendarClock, perm: 'schedules' },
     { to: 'network', label: t('tab.network'), icon: NetIcon, perm: 'network' },
     { to: 'startup', label: t('tab.startup'), icon: Wrench, perm: 'startup' },
+    { to: 'alerts', label: t('tab.alerts'), icon: Bell, perm: '' },
     { to: 'users', label: t('tab.users'), icon: Users, perm: 'users' },
     { to: 'activity', label: t('tab.activity'), icon: Activity, perm: 'activity' },
     { to: 'settings', label: t('tab.settings'), icon: Settings, perm: 'settings' },
