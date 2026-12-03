@@ -33,8 +33,8 @@ function Sparkline({ data, max }: { data: number[]; max: number }) {
 function Stat({ icon, label, value, sub, children }: { icon: React.ReactNode; label: string; value: string; sub?: string; children?: React.ReactNode }) {
   return (
     <div className="card overflow-hidden px-4 pt-3 pb-3">
-      <div className="flex items-center gap-1.5 text-2xs font-medium uppercase tracking-wider text-ink-400 [&_svg]:h-3.5 [&_svg]:w-3.5">{icon}{label}</div>
-      <div className="mt-1 flex items-baseline gap-1.5"><span className="text-lg font-semibold tabular-nums text-ink-100">{value}</span>{sub && <span className="text-xs text-ink-500">{sub}</span>}</div>
+      <div className="flex items-center gap-1.5 text-xs font-medium text-ink-400 [&_svg]:h-3.5 [&_svg]:w-3.5">{icon}{label}</div>
+      <div className="mt-1 flex items-baseline gap-1.5"><span className="text-xl font-semibold tabular-nums tracking-tight text-ink-100">{value}</span>{sub && <span className="text-xs text-ink-500">{sub}</span>}</div>
       {children && <div className="-mx-4 -mb-3 mt-1.5">{children}</div>}
     </div>
   );
@@ -57,7 +57,7 @@ function PlayersStat() {
   const st = mc?.status;
   return (
     <Link to="players" className="card block px-4 pb-3 pt-3 transition-colors hover:border-ink-500">
-      <div className="flex items-center gap-1.5 text-2xs font-medium uppercase tracking-wider text-ink-400"><Users className="h-3.5 w-3.5" />{t('console.players')}</div>
+      <div className="flex items-center gap-1.5 text-xs font-medium text-ink-400"><Users className="h-3.5 w-3.5" />{t('console.players')}</div>
       <div className="mt-1 text-lg font-semibold tabular-nums text-ink-100">{st ? `${st.playersOnline} / ${st.playersMax}` : '—'}</div>
       {st && st.players.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-1">
@@ -159,7 +159,8 @@ export default function Console() {
 
   return (
     <div className="grid gap-5 xl:grid-cols-[1fr_260px]">
-      <div className="card flex min-h-[540px] flex-col overflow-hidden">
+      {/* the terminal stays dark in both themes */}
+      <div className="card dark flex min-h-[540px] flex-col overflow-hidden text-ink-100">
         <div className="flex items-center justify-between gap-2 border-b border-ink-700 px-3 py-2">
           <div className="flex items-center gap-2 pl-1 text-xs text-ink-400">
             <span className={clsx('h-1.5 w-1.5 rounded-full', connected ? 'bg-emerald-400' : 'bg-red-500 animate-pulse')} />
