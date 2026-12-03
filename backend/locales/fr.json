@@ -370,5 +370,6 @@
   "Upload the file again through the panel or SFTP (they set the right owner), and keep paths inside the server's folder.": "Renvoie le fichier par le panel ou en SFTP (ils mettent le bon propriétaire), et garde les chemins dans le dossier du serveur.",
   "Usually a plugin made for another Minecraft or server version, a broken download, or a missing dependency.": "En général un plugin fait pour une autre version de Minecraft ou du serveur, un téléchargement cassé, ou une dépendance manquante.",
   "Wrong Java version: Java %s or newer is needed": "Mauvaise version de Java : Java %s ou plus récent est nécessaire",
-  "The server crashed": "Le serveur a planté"
+  "The server crashed": "Le serveur a planté",
+  "Unknown range: use 1h, 6h, 24h or 7d": "Période inconnue : utilise 1h, 6h, 24h ou 7d"
 }

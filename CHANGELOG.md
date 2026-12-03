@@ -17,6 +17,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   invalid Discord token or intents, wrong processor, unreachable private address, image errors. Computed offline by
   the panel: no AI service sees the logs. In English and French.
 
+- **Statistics tab** on every server: CPU, memory, disk and (Minecraft) players over the last hour, 6 hours, 24 hours
+  or 7 days, with averages, peaks and the share of time the server was online; hover or arrow keys for exact values,
+  a table view, gaps when the server was off. One sample a minute while a server runs, kept 8 days in the panel's
+  database (`server_stats`), deleted with the server. API: `GET /api/servers/{id}/stats?range=1h|6h|24h|7d`.
+- **New interface**: a light theme (the default) next to the dark one, following the system unless you pick one
+  (switch at the bottom of the sidebar and on the sign-in page, saved per browser); the console, the code editor and
+  Minecraft MOTDs stay dark. Cleaner shell and components: sidebar with a search box, rounded cards with soft
+  shadows, larger titles, icon stat tiles, sentence-case table headers, smoother dialogs and toasts, a new sign-in page.
+- **Command palette** (`Ctrl+K` / `⌘K`, or the sidebar's search box): jump to any server (with its state and
+  address) or page, switch the theme or sign out from the keyboard.
+- **tcpcat's AI on the exposure check** (*Admin* → *Firewall* → *Exposure*): the agents now detect the service
+  behind each open port (`-sV`), then [tcpcat](https://tcpcat.io)'s own AI, which runs offline inside the binary,
+  judges each one, in every language of the interface: **to fix**, **to review** or **as expected**, with a
+  severity, why it matters, how to fix it and the evidence it rests on (banner, protocol probe, known CVEs, or "port
+  number only"), plus how the scan went for each machine. Ports the AI says to fix count as problems. Service
+  detection looks known vulnerabilities up on OSV.dev (product and version only). tcpcat 1.7.0 → 1.11.0.
 - **Cluster ports closed to the Internet** (*Admin* → *Firewall* → *Exposure*, off by default, with the firewall
   agents): Kubernetes listens on every address of every machine — the API (6443), the kubelet (10250), k3s' image
   mirror (5001), etcd (2379-2380) and kube-proxy's health checks — and only the machines of the cluster need them.

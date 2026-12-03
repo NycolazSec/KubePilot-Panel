@@ -38,7 +38,7 @@ type shieldAgent struct {
 	// nft runs the nft command (replaced in tests)
 	nft func(ctx context.Context, stdin string, args ...string) (string, error)
 	// probe checks an address's ports from here with tcpcat (exposure.go; replaced in tests)
-	probe func(ctx context.Context, addr string, ports []int) ([]int, error)
+	probe func(ctx context.Context, addr string, ports []int) (probeResult, error)
 
 	rv         string // ConfigMap version applied
 	rev        string
