@@ -42,10 +42,13 @@ import (
 // language of the interface: verdict (fix, review, ok), why, how to fix it, and the evidence it rests on. Service
 // detection looks known vulnerabilities up on OSV.dev (product and version only, never an address).
 // Probes leave from a reserved source port (auditSourcePort), which the guard treats like any Internet address, so
-// what the audit finds open is what the Internet finds open: SYNs over IPv4, connections over IPv6 (tcpcat's raw
-// engine is IPv4 only), whose source port the guard checks too, since the machines' IPv6 addresses are trusted.
-// Only ports something listens on, plus the servers' and a few usual ones, are
-// probed: a few dozen packets per machine, not a scan of the whole range, which a host's anti-abuse could flag.
+// what the audit finds open is what the Internet finds open. Over IPv4 they are SYNs, which keep that port. Over
+// IPv6 they are connections (tcpcat's raw engine is IPv4 only), and tcpcat retries a connection that got no answer
+// from a random source port, which the guard trusts as one of the machines: the guard's ports and the closed ports
+// aren't probed over IPv6 while their rules apply. Nothing but the machines reaches them over IPv6 there anyway (no
+// IPv6 address is trusted but theirs, shield.go). Only ports something listens on, plus the servers' and a few usual
+// ones, are probed: a few dozen packets per machine, not a scan of the whole range, which a host's anti-abuse could
+// flag.
 
 const (
 	// auditSourcePort is outside Linux's ephemeral range (32768-60999): no ordinary connection uses it.
@@ -749,6 +752,10 @@ func (ag *shieldAgent) runAudit(ctx context.Context, c *ShieldConfig) {
 		}
 		ports := auditPorts(st.Listening, c, n.Name)
 		for _, addr := range addrs {
+			ports := ports
+			if ip, err := netip.ParseAddr(addr); err == nil && ip.Is6() {
+				ports = ipv6AuditPorts(ports, c, n.Name)
+			}
 			res := auditResult{Node: n.Name, Addr: addr, Probed: len(ports), Open: []int{}}
 			if pr, err := probe(ctx, addr, ports, c.AuditDeep); err != nil {
 				res.Error = err.Error()
@@ -760,6 +767,15 @@ func (ag *shieldAgent) runAudit(ctx context.Context, c *ShieldConfig) {
 	}
 	ag.setAudit(&auditReport{ID: c.Audit, Deep: c.AuditDeep, Started: rep.Started, Finished: now(), Results: results})
 	ag.report(ctx) // don't make the admin wait for the next report
+}
+
+// ipv6AuditPorts: the ports to probe on a machine's IPv6 address, without those only the machines reach over IPv6:
+// the guard's and the machine's closed ports, while their rules apply (sanitize keeps them only with the nodes'
+// addresses known).
+func ipv6AuditPorts(ports []int, c *ShieldConfig, node string) []int {
+	return slices.DeleteFunc(slices.Clone(ports), func(p int) bool {
+		return slices.Contains(c.Guard, p) || slices.ContainsFunc(c.Closed, func(x ShieldClosed) bool { return x.Node == node && x.Port == p })
+	})
 }
 
 func (ag *shieldAgent) setAudit(r *auditReport) {
