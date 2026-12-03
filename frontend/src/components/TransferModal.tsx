@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { get, post, TransferInfo, TransferPhase, TransferState } from '../api';
 import { t } from '../i18n';
 import { bytes, mb } from '../lib/format';
-import { Button, ErrorBox, Loading, Modal, useUI } from './ui';
+import { Button, ErrorBox, Field, Loading, Modal, useUI } from './ui';
 
 // Move a server to another machine of the cluster (backend: transfer.go).
 
@@ -27,7 +27,7 @@ function Progress({ st }: { st: TransferState }) {
       <p className="flex items-center gap-2 text-[13px] text-ink-300">
         <span className="font-mono">{st.from}</span><ArrowRight className="h-3.5 w-3.5 text-ink-500" /><span className="font-mono text-ink-100">{st.to}</span>
       </p>
-      <ol className="space-y-2.5">
+      {st.phase !== 'failed' && <ol className="space-y-2.5">
         {steps.map((p, i) => {
           const finished = st.phase === 'done' || (cur >= 0 && i < cur);
           const active = i === cur && st.phase !== 'failed';
@@ -44,12 +44,13 @@ function Progress({ st }: { st: TransferState }) {
             </li>
           );
         })}
-      </ol>
+      </ol>}
       {st.phase === 'copying' && st.total > 0 && (
         <div className="h-1.5 overflow-hidden rounded-full bg-ink-700" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={t('transfer.step.copying')}>
           <div className="h-full rounded-full bg-brand-500 transition-[width] duration-500" style={{ width: `${pct}%` }} />
         </div>
       )}
+      {st.phase === 'copying' && st.rate > 0 && <p className="-mt-2 text-right text-xs text-ink-400">{t('transfer.rateMax', { rate: String(st.rate) })}</p>}
       {st.phase === 'done' && (
         <p className="flex items-start gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/[.07] px-3 py-2 text-[13px] text-emerald-200">
           <Check className="mt-0.5 h-4 w-4 shrink-0" />{t('transfer.done', { node: st.to, files: String(st.files ?? 0) })}
@@ -66,13 +67,15 @@ export default function TransferModal({ server, onClose, onDone }: { server: { i
   const [error, setError] = useState('');
   const [to, setTo] = useState('');
   const [busy, setBusy] = useState(false);
+  const [rate, setRate] = useState(''); // MB/s, as typed
   const id = server?.id;
 
   const load = useCallback(async () => {
     if (!id) return;
     try { setInfo(await get<TransferInfo>(`/admin/servers/${id}/transfer`)); } catch (e: any) { setError(e.message); }
   }, [id]);
-  useEffect(() => { setInfo(null); setError(''); setTo(''); load(); }, [load]);
+  useEffect(() => { setInfo(null); setError(''); setTo(''); setRate(''); load(); }, [load]);
+  useEffect(() => { if (info && rate === '') setRate(String(info.rate)); }, [info]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const running = !!info?.state && !info.state.ended;
   useEffect(() => {
@@ -84,9 +87,11 @@ export default function TransferModal({ server, onClose, onDone }: { server: { i
 
   const start = async () => {
     if (!id || !to) return;
+    const limit = Number(rate);
+    if (rate.trim() === '' || !Number.isInteger(limit) || limit < 0 || limit > 1000) { toast(t('transfer.rateInvalid'), 'err'); return; }
     if (!(await confirm({ title: t('transfer.confirmTitle', { name: server!.name, node: to }), body: t('transfer.confirmBody'), confirm: t('transfer.start') }))) return;
     setBusy(true);
-    try { await post(`/admin/servers/${id}/transfer`, { node: to }); await load(); } catch (e: any) { toast(e.message, 'err'); } finally { setBusy(false); }
+    try { await post(`/admin/servers/${id}/transfer`, { node: to, rate: limit }); await load(); } catch (e: any) { toast(e.message, 'err'); } finally { setBusy(false); }
   };
 
   const showProgress = !!info?.state && (running || info.state.ended! > Date.now() / 1000 - 3600);
@@ -121,6 +126,12 @@ export default function TransferModal({ server, onClose, onDone }: { server: { i
                 ))}
                 {info.nodes.filter((n) => !n.current).length === 0 && <p className="text-[13px] text-ink-400">{t('transfer.noOther')}</p>}
               </div>
+              <Field label={t('transfer.rate')} hint={t('transfer.rateHint')}>
+                <div className="flex items-center gap-2">
+                  <input className="input !w-28" type="number" min={0} max={1000} step={1} inputMode="numeric" value={rate} onChange={(e) => setRate(e.target.value)} />
+                  <span className="text-[13px] text-ink-400">{t('transfer.rateUnit')}</span>
+                </div>
+              </Field>
               <ul className="space-y-1.5 rounded-md border border-ink-700 bg-ink-900/60 px-3.5 py-3 text-xs leading-relaxed text-ink-300">
                 <li className="flex gap-2"><CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />{t('transfer.howStop')}</li>
                 <li className="flex gap-2"><Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />{t('transfer.howVerify')}</li>

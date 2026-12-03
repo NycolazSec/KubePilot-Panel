@@ -423,5 +423,8 @@
   "Too many tests: wait a minute": "Trop de tests : attends une minute",
   "You get this email because you turned on the administrators' alerts. Turn them off in Admin → Settings.": "Tu reçois cet e-mail parce que tu as activé les alertes des administrateurs. Désactive-les dans Admin → Réglages.",
   "You get this email because you turned on the alerts of %s. Turn them off in its Alerts tab.": "Tu reçois cet e-mail parce que tu as activé les alertes de %s. Désactive-les dans son onglet Alertes.",
-  "Unknown range: use 1h, 6h, 24h or 7d": "Période inconnue : utilise 1h, 6h, 24h ou 7d"
+  "Unknown range: use 1h, 6h, 24h or 7d": "Période inconnue : utilise 1h, 6h, 24h ou 7d",
+  "The connection to %s was lost during the copy (%s). A network filter, such as the host's anti-DDoS, may cut fast copies between machines: try a lower speed.": "La connexion avec %s a été perdue pendant la copie (%s). Un filtre réseau, comme l'anti-DDoS de l'hébergeur, peut couper les copies rapides entre machines : essaie un débit plus bas.",
+  "The connection to %s was lost during the copy (%s). A network filter, such as the host's anti-DDoS, may cut fast copies between machines: set a speed limit.": "La connexion avec %s a été perdue pendant la copie (%s). Un filtre réseau, comme l'anti-DDoS de l'hébergeur, peut couper les copies rapides entre machines : fixe une limite de débit.",
+  "The speed limit must be between 0 (none) and %s MB/s": "La limite de débit doit être entre 0 (aucune) et %s Mo/s"
 }

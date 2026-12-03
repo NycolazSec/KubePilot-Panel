@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -130,7 +131,7 @@ func TestVolTarRoundTrip(t *testing.T) {
 	src, dst := tempVolDir(t), tempVolDir(t)
 	makeVolume(t, src)
 	var moved int64
-	st, err := copyVolume(context.Background(), nil, volEnd{Path: src}, volEnd{Path: dst}, func(n int64) { moved += n })
+	st, err := copyVolume(context.Background(), nil, volEnd{Path: src}, volEnd{Path: dst}, 0, func(n int64) { moved += n })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +140,7 @@ func TestVolTarRoundTrip(t *testing.T) {
 	}
 	sameTree(t, src, dst)
 	// into a volume that isn't empty: refused
-	if _, err := copyVolume(context.Background(), nil, volEnd{Path: src}, volEnd{Path: dst}, nil); err == nil || !strings.Contains(err.Error(), "isn't empty") {
+	if _, err := copyVolume(context.Background(), nil, volEnd{Path: src}, volEnd{Path: dst}, 0, nil); err == nil || !strings.Contains(err.Error(), "isn't empty") {
 		t.Fatalf("non-empty destination: %v", err)
 	}
 }
@@ -230,22 +231,73 @@ func TestCopyVolumeThroughAgents(t *testing.T) {
 		if err := os.Mkdir(c.dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
-		st, err := copyVolume(ctx, pool, c.from, c.to, nil)
+		st, err := copyVolume(ctx, pool, c.from, c.to, 0, nil)
 		if err != nil || st.Files != 6 {
 			t.Fatalf("%s: %+v %v", c.name, st, err)
 		}
 		sameTree(t, src, c.dir)
 	}
+	// a speed limit holds through the agents: the stream (a few MB) takes as long as the limit says
+	paced := filepath.Join(rootB, "srv-abc123x4-data")
+	if err := os.Mkdir(paced, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	const rate = 16 << 20
+	start := time.Now()
+	var streamed int64
+	st, err := copyVolume(ctx, pool, volEnd{Node: "node-a", Dir: "srv-abc123-data"}, volEnd{Node: "node-b", Dir: "srv-abc123x4-data"}, rate, func(n int64) { streamed += n })
+	if err != nil || st.Files != 6 {
+		t.Fatalf("paced: %+v %v", st, err)
+	}
+	if min := time.Duration(float64(streamed-pacedChunk) / rate * float64(time.Second)); time.Since(start) < min {
+		t.Fatalf("paced: %d bytes in %s, under %s", streamed, time.Since(start), min)
+	}
+	sameTree(t, src, paced)
 	// the agent refuses a volume that isn't a server's, and a destination that isn't empty
-	if _, err := copyVolume(ctx, pool, volEnd{Node: "node-a", Dir: "srv-abc123-data"}, volEnd{Node: "node-b", Dir: "../etc"}, nil); err == nil {
+	if _, err := copyVolume(ctx, pool, volEnd{Node: "node-a", Dir: "srv-abc123-data"}, volEnd{Node: "node-b", Dir: "../etc"}, 0, nil); err == nil {
 		t.Fatal("invalid volume accepted")
 	}
-	_, err = copyVolume(ctx, pool, volEnd{Node: "node-a", Dir: "srv-abc123-data"}, volEnd{Node: "node-b", Dir: "srv-abc123x1-data"}, nil)
+	_, err = copyVolume(ctx, pool, volEnd{Node: "node-a", Dir: "srv-abc123-data"}, volEnd{Node: "node-b", Dir: "srv-abc123x1-data"}, 0, nil)
 	if err == nil || !strings.Contains(err.Error(), "isn't empty") {
 		t.Fatalf("non-empty: %v", err)
 	}
 	// without agents, only the panel's own node
-	if _, err := copyVolume(ctx, nil, volEnd{Node: "node-a", Dir: "srv-abc123-data"}, volEnd{Path: tempVolDir(t)}, nil); !errors.Is(err, errNoAgent) {
+	if _, err := copyVolume(ctx, nil, volEnd{Node: "node-a", Dir: "srv-abc123-data"}, volEnd{Path: tempVolDir(t)}, 0, nil); !errors.Is(err, errNoAgent) {
 		t.Fatalf("no agents: %v", err)
+	}
+}
+
+func TestPacedReader(t *testing.T) {
+	data := bytes.Repeat([]byte("x"), 320<<10)
+	// no limit: as fast as it goes
+	start := time.Now()
+	if n, _ := io.Copy(io.Discard, &pacedReader{ctx: context.Background(), r: bytes.NewReader(data)}); n != int64(len(data)) || time.Since(start) > 100*time.Millisecond {
+		t.Fatalf("unlimited: %d bytes in %s", n, time.Since(start))
+	}
+	// 1 MB/s: the first chunk at once, the other 256 KB over a quarter of a second, never more than 64 KB a read
+	start = time.Now()
+	p := &pacedReader{ctx: context.Background(), r: bytes.NewReader(data), rate: 1 << 20}
+	buf := make([]byte, 1<<20)
+	var got int
+	for {
+		n, err := p.Read(buf)
+		if n > pacedChunk {
+			t.Fatalf("a read of %d bytes", n)
+		}
+		got += n
+		if err == io.EOF {
+			break
+		}
+	}
+	if took := time.Since(start); got != len(data) || took < 230*time.Millisecond || took > 600*time.Millisecond {
+		t.Fatalf("1 MB/s: %d bytes in %s", got, took)
+	}
+	// it stops with its context
+	ctx, cancel := context.WithCancel(context.Background())
+	p = &pacedReader{ctx: ctx, r: bytes.NewReader(data), rate: 1024}
+	_, _ = p.Read(buf)
+	cancel()
+	if _, err := p.Read(buf); !errors.Is(err, context.Canceled) {
+		t.Fatalf("after cancel: %v", err)
 	}
 }

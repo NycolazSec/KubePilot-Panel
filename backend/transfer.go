@@ -29,7 +29,9 @@ const (
 	selectedNodeAnn     = "volume.kubernetes.io/selected-node" // where a WaitForFirstConsumer volume gets created
 	roleIncoming        = "incoming"                           // a transfer's new volume, until the switch
 	roleOld             = "data-old"                           // the volume a server left, until it's deleted
-	roleKept            = "data-kept"                          // the volume a server left when it didn't start on the new machine: never removed automatically
+	defaultTransferRate = 10                                   // MB/s: fast enough (1 GB in under 2 minutes), slow enough for hosts' anti-DDoS
+	maxTransferRate     = 1000
+	roleKept            = "data-kept" // the volume a server left when it didn't start on the new machine: never removed automatically
 )
 
 type transferState struct {
@@ -39,6 +41,7 @@ type transferState struct {
 	Phase   string `json:"phase"` // stopping, preparing, copying, switching, starting, done, failed
 	Done    int64  `json:"done"`  // bytes streamed
 	Total   int64  `json:"total"` // bytes of the files
+	Rate    int    `json:"rate"`  // MB/s, 0 = no limit
 	Files   int    `json:"files,omitempty"`
 	Error   string `json:"error,omitempty"`
 	Started int64  `json:"started"`
@@ -64,6 +67,35 @@ func updateTransfer(t *transferState, f func(t *transferState)) {
 	transfers.Lock()
 	f(t)
 	transfers.Unlock()
+}
+
+// transferRate: the speed limit of the next transfer (the last one chosen), in MB/s.
+func (db *DB) transferRate() int {
+	var raw string
+	if db.QueryRow(`SELECT value FROM settings WHERE key='transfer_rate'`).Scan(&raw) == nil {
+		var n int
+		if _, err := fmt.Sscan(raw, &n); err == nil && n >= 0 && n <= maxTransferRate {
+			return n
+		}
+	}
+	return defaultTransferRate
+}
+
+func (db *DB) setTransferRate(n int) error {
+	_, err := db.Exec(`INSERT INTO settings(key,value) VALUES('transfer_rate',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, fmt.Sprint(n))
+	return err
+}
+
+// copyError explains a copy that broke: the panel lost one of the machines in the middle (the files are intact).
+func copyError(ctx context.Context, err error, node string, rate int) error {
+	var api *apiError
+	if errors.As(err, &api) || errors.Is(err, errTarMismatch) || ctx.Err() != nil {
+		return err
+	}
+	if rate > 0 {
+		return errCode(502, "The connection to %s was lost during the copy (%s). A network filter, such as the host's anti-DDoS, may cut fast copies between machines: try a lower speed.", node, trErr("en", err))
+	}
+	return errCode(502, "The connection to %s was lost during the copy (%s). A network filter, such as the host's anti-DDoS, may cut fast copies between machines: set a speed limit.", node, trErr("en", err))
 }
 
 // ---------- Kubernetes side
@@ -244,12 +276,17 @@ func (a *App) transfer(ctx context.Context, s *Server, ts *transferState) error 
 	total, _ := a.kube.VolumeSize(ctx, s.ID)
 	set(func(t *transferState) { t.Phase, t.Total = "copying", total })
 	hub.daemon("Transfer to %s: copying the files…", ts.To)
-	st, err := copyVolume(ctx, a.kube.nodes, a.kube.end(src), a.kube.end(dst), func(n int64) {
+	from, to := a.kube.end(src), a.kube.end(dst)
+	st, err := copyVolume(ctx, a.kube.nodes, from, to, int64(ts.Rate)<<20, func(n int64) {
 		set(func(t *transferState) { t.Done += n })
 	})
 	if err != nil {
 		restart()
-		return err
+		remote := to.Node
+		if remote == "" {
+			remote = from.Node
+		}
+		return copyError(ctx, err, remote, ts.Rate)
 	}
 	set(func(t *transferState) { t.Files, t.Phase = st.Files, "switching" })
 
@@ -358,13 +395,14 @@ func (a *App) handleTransferInfo(w http.ResponseWriter, r *http.Request, u *User
 		writeErr(w, r, err)
 		return
 	}
-	writeJSON(w, 200, map[string]any{"from": from, "nodes": nodes, "state": transferOf(s.ID), "hostPorts": s.HostPorts})
+	writeJSON(w, 200, map[string]any{"from": from, "nodes": nodes, "state": transferOf(s.ID), "hostPorts": s.HostPorts, "rate": a.db.transferRate()})
 }
 
 // POST /api/admin/servers/{id}/transfer {node}
 func (a *App) handleTransfer(w http.ResponseWriter, r *http.Request, u *User) {
 	var in struct {
 		Node string `json:"node"`
+		Rate *int   `json:"rate"` // MB/s, 0 = no limit; nil = the last one chosen
 	}
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, r, err)
@@ -402,6 +440,14 @@ func (a *App) handleTransfer(w http.ResponseWriter, r *http.Request, u *User) {
 		writeErr(w, r, errCode(409, "Installation in progress, please wait"))
 		return
 	}
+	rate := a.db.transferRate()
+	if in.Rate != nil {
+		if *in.Rate < 0 || *in.Rate > maxTransferRate {
+			writeErr(w, r, errCode(400, "The speed limit must be between 0 (none) and %s MB/s", fmt.Sprint(maxTransferRate)))
+			return
+		}
+		rate = *in.Rate
+	}
 	if t := transferOf(s.ID); t != nil && t.Ended == 0 {
 		writeErr(w, r, errCode(409, "A transfer of this server is already running"))
 		return
@@ -411,7 +457,11 @@ func (a *App) handleTransfer(w http.ResponseWriter, r *http.Request, u *User) {
 		writeErr(w, r, errCode(409, "Another action is already running on this server"))
 		return
 	}
-	ts := &transferState{Server: s.ID, From: from, To: in.Node, Phase: "stopping", Started: now()}
+	if err := a.db.setTransferRate(rate); err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	ts := &transferState{Server: s.ID, From: from, To: in.Node, Phase: "stopping", Rate: rate, Started: now()}
 	transfers.Lock()
 	transfers.m[s.ID] = ts
 	transfers.Unlock()
