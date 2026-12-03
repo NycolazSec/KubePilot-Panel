@@ -13,3 +13,4 @@ node_modules/
 *.db-shm
 .env
 dev-data/
+/backend/kubepilot

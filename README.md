@@ -32,6 +32,7 @@ volume and `NodePort` service, and the panel drives the cluster through the Kube
 | **Alerts on Discord and by email**: crash (with its probable cause), back online, disk almost full, attack; machines down for admins | |
 | Cron schedules: commands, power actions, backups | Global activity log |
 | **Firewall** per server: block addresses, or only let some in | **Anti-DDoS** (optional): limits per source IP on the game ports, automatic bans, "under attack" mode, packets dropped by reason, bans and global rules in *Admin* → *Firewall* |
+| | **Exposure check with tcpcat's AI**: each machine checks the others from the outside, and [tcpcat](https://tcpcat.io)'s offline AI says for each open port whether to fix it, why and how, with the evidence |
 | Validated startup variables, image selection, extra ports, sub-users with fine-grained permissions |
 | **Plugins & mods** from Modrinth: compatible results only, one-click install with dependencies, updates | |
 | **Minecraft router**: each server at `survival.mc.example.com`, standard port, no port to type | |

@@ -76,7 +76,7 @@ export default function Players() {
         <div className="min-w-0 flex-1">
           {st ? (
             <>
-              <div className="rounded-md bg-ink-950 px-3 py-2 font-mono text-[13px] leading-snug text-[#AAAAAA]"><MinecraftText value={st.motd ?? ''} /></div>
+              <div className="dark rounded-lg bg-ink-950 px-3 py-2 font-mono text-[13px] leading-snug text-[#AAAAAA]"><MinecraftText value={st.motd ?? ''} /></div>
               <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-400">
                 {st.version && <Badge color="violet">{st.version}</Badge>}
                 <span className="inline-flex items-center gap-1"><Wifi className="h-3.5 w-3.5" /> {st.latencyMs} ms</span>

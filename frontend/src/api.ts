@@ -112,7 +112,10 @@ export interface ShieldInfo {
   exposure?: { results: ExposureResult[]; running: boolean; requested: number };
 }
 export type ExposedKind = 'game' | 'panel' | 'sftp' | 'ssh' | 'cluster' | 'other';
-export interface ExposureResult { node: string; addr: string; from: string; at: number; probed: number; open: { port: number; kind: ExposedKind }[]; error?: string; problems: number }
+/** tcpcat's AI on one open port (`tcpcat ai explain`), in the interface's language. */
+export interface AIFinding { port: number; service?: string; verdict: 'fix' | 'review' | 'ok'; severity: 'critical' | 'high' | 'medium' | 'low' | 'info'; title: string; why?: string; fix?: string; evidence?: string[] }
+export interface ExposedPort { port: number; kind: ExposedKind; ai?: AIFinding }
+export interface ExposureResult { node: string; addr: string; from: string; at: number; probed: number; open: ExposedPort[]; error?: string; problems: number; review: number; story?: string[] }
 
 export interface Settings { panelName: string; publicHost: string; portMin: number; portMax: number; timezone: string; twoFactorPolicy: '' | 'admins' | 'everyone'; minecraftDomain: string; hostPorts?: string }
 export interface NodeInfo { name: string; ready: boolean; version: string; os: string; cpuCap: number; memCap: number; cpu: number; mem: number; pods: number; address: string }

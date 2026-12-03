@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { Activity, Bell, CalendarClock, Gamepad2, Puzzle, ChevronRight, Copy, Database, Folder, History, Network as NetIcon, Settings, SquareTerminal, Users, Wrench } from 'lucide-react';
+import { Activity, Bell, CalendarClock, ChartLine, Gamepad2, Puzzle, ChevronRight, Copy, Database, Folder, History, Network as NetIcon, Settings, SquareTerminal, Users, Wrench } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useParams } from 'react-router-dom';
 import { get, Server, State } from '../../api';
@@ -135,6 +135,7 @@ export default function ServerLayout() {
   const can = (p: string) => server.permissions.includes(p);
   const tabs = [
     { to: '', label: t('tab.console'), icon: SquareTerminal, perm: 'console' },
+    { to: 'stats', label: t('tab.stats'), icon: ChartLine, perm: '' },
     ...(server.features?.some((f) => f.startsWith('minecraft')) ? [{ to: 'players', label: t('tab.players'), icon: Gamepad2, perm: 'console' }] : []),
     ...(server.features?.includes('minecraft-java') ? [{ to: 'plugins', label: t('tab.plugins'), icon: Puzzle, perm: 'files' }] : []),
     { to: 'files', label: t('tab.files'), icon: Folder, perm: 'files' },
@@ -163,7 +164,7 @@ export default function ServerLayout() {
           <TemplateIcon slug={server.templateSlug} size="lg" />
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="truncate text-xl font-semibold tracking-tight">{server.name}</h1>
+              <h1 className="truncate text-2xl font-semibold tracking-tight">{server.name}</h1>
               {server.suspended ? <Badge color="red">{t('server.suspended')}</Badge> : <StatusPill status={state.status} />}
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-400">
@@ -189,7 +190,7 @@ export default function ServerLayout() {
       <nav className="mb-5 flex gap-0.5 overflow-x-auto border-b border-ink-700">
         {tabs.map((tab) => (
           <NavLink key={tab.to} to={tab.to} end={tab.to === ''}
-            className={({ isActive }) => clsx('-mb-px flex h-10 shrink-0 items-center gap-2 border-b-2 px-3 text-[13px] font-medium transition-colors',
+            className={({ isActive }) => clsx('-mb-px flex h-10 shrink-0 items-center gap-2 border-b-2 px-2.5 text-[13px] font-medium transition-colors',
               isActive ? 'border-brand-500 text-ink-100' : 'border-transparent text-ink-400 hover:text-ink-200')}>
             <tab.icon className="h-4 w-4" /> {tab.label}
           </NavLink>

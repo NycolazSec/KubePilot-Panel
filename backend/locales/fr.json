@@ -404,5 +404,6 @@
   "This isn't a Discord webhook address: copy it from the channel's settings → Integrations → Webhooks": "Ce n'est pas une adresse de webhook Discord : copie-la depuis les paramètres du salon → Intégrations → Webhooks",
   "Too many tests: wait a minute": "Trop de tests : attends une minute",
   "You get this email because you turned on the administrators' alerts. Turn them off in Admin → Settings.": "Tu reçois cet e-mail parce que tu as activé les alertes des administrateurs. Désactive-les dans Admin → Réglages.",
-  "You get this email because you turned on the alerts of %s. Turn them off in its Alerts tab.": "Tu reçois cet e-mail parce que tu as activé les alertes de %s. Désactive-les dans son onglet Alertes."
+  "You get this email because you turned on the alerts of %s. Turn them off in its Alerts tab.": "Tu reçois cet e-mail parce que tu as activé les alertes de %s. Désactive-les dans son onglet Alertes.",
+  "Unknown range: use 1h, 6h, 24h or 7d": "Période inconnue : utilise 1h, 6h, 24h ou 7d"
 }
