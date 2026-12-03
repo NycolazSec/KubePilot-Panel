@@ -8,6 +8,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- **Crash diagnosis**: when a server crashes, the banner names the probable cause, and *Diagnose* (in the banner or
+  the console) explains it — what happened, why, how to fix it, the log lines it rests on and a link to the tab where
+  it gets fixed. The panel reads the last console lines, the previous container's too when Kubernetes restarted it,
+  and how it last exited, and recognises about thirty known failures: out of memory (OOMKilled, Java heap), wrong Java
+  version, port already in use, Minecraft EULA, plugins and mods missing a dependency or failing to load, watchdog,
+  crash reports, damaged world, lag, full disk, permissions, missing jar, Python and Node.js modules, syntax errors,
+  invalid Discord token or intents, wrong processor, unreachable private address, image errors. Computed offline by
+  the panel: no AI service sees the logs. In English and French.
+
 - **Cluster ports closed to the Internet** (*Admin* → *Firewall* → *Exposure*, off by default, with the firewall
   agents): Kubernetes listens on every address of every machine — the API (6443), the kubelet (10250), k3s' image
   mirror (5001), etcd (2379-2380) and kube-proxy's health checks — and only the machines of the cluster need them.
