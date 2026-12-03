@@ -520,6 +520,8 @@ func (a *App) routes() http.Handler {
 	m.HandleFunc("PUT /api/admin/firewall/audit", a.admin(a.handleAdminExposureAuto))
 	m.HandleFunc("POST /api/admin/firewall/rules", a.admin(a.handleAdminShieldRuleAdd))
 	m.HandleFunc("DELETE /api/admin/firewall/rules/{rid}", a.admin(a.handleAdminShieldRuleDelete))
+	m.HandleFunc("POST /api/admin/firewall/closed", a.admin(a.handleAdminClosePort))
+	m.HandleFunc("DELETE /api/admin/firewall/closed/{node}/{port}", a.admin(a.handleAdminReopenPort))
 	m.HandleFunc("POST /api/admin/firewall/bans", a.admin(a.handleAdminShieldBan))
 	m.HandleFunc("DELETE /api/admin/firewall/bans/{ip}", a.admin(a.handleAdminShieldUnban))
 	m.HandleFunc("GET /api/admin/settings", a.admin(a.handleAdminSettings))

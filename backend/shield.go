@@ -28,11 +28,13 @@ import (
 // on every node (shieldagent.go): it turns that configuration into its own nftables table and reports its counters
 // and bans in the ConfigMap kubepilot-shield-status.
 //
-// Only the game ports are filtered — the servers' NodePorts and the Minecraft router — never SSH or the panel, so no
-// rule can lock the administrator out. Private networks (the cluster itself) are never filtered. The cluster's own
-// ports (Kubernetes API, kubelet…) are closed to the Internet only with the cluster port guard, which always lets
-// the nodes in (exposure.go). This protects against what reaches the node; an attack bigger than the node's link has to be stopped
-// upstream (the host's anti-DDoS, or a provider such as path.net).
+// The anti-DDoS filters only the game ports — the servers' NodePorts and the Minecraft router — never the panel.
+// Private networks (the cluster itself) are never filtered. The cluster's own ports (Kubernetes API, kubelet…) are
+// closed to the Internet only with the cluster port guard, which always lets the nodes in (exposure.go); other
+// services (SSH…) only when an administrator closes their port on a machine (closedports.go), SSH only with an
+// Allow rule in place so the administrator can't lock themselves out. This protects against what reaches the node;
+// an attack bigger than the node's link has to be stopped upstream (the host's anti-DDoS, or a provider such as
+// path.net).
 
 const (
 	shieldConfigMap      = "kubepilot-shield"
@@ -243,6 +245,7 @@ type ShieldConfig struct {
 	Nodes      []ClusterNode   `json:"nodes"`               // every machine and its addresses (allowed on the guard ports; audited)
 	Audit      int64           `json:"audit"`               // exposure audit requested at that time (0: none); each agent runs it once
 	AuditDeep  bool            `json:"auditDeep,omitempty"` // tcpcat's AI takes its time: follow-up probes, profile, plan
+	Closed     []ShieldClosed  `json:"closed"`              // ports closed to the Internet, by machine (closedports.go)
 }
 
 // ShieldForward sends a standard port of a node to the pod of its server (DNAT, players' addresses kept): game pods
@@ -359,6 +362,7 @@ func (c *ShieldConfig) seal() {
 func (c *ShieldConfig) forNode(node string) {
 	c.Servers = slices.DeleteFunc(c.Servers, func(s ShieldServer) bool { return s.Node != "" && s.Node != node })
 	c.Forwards = slices.DeleteFunc(c.Forwards, func(f ShieldForward) bool { return f.Node != node })
+	c.Closed = slices.DeleteFunc(c.Closed, func(x ShieldClosed) bool { return x.Node != node })
 }
 
 func sortedKeys(m map[int]bool) []int {
@@ -432,8 +436,9 @@ func (c *ShieldConfig) sanitize() {
 		nodes = append(nodes, n)
 	}
 	c.Nodes = nodes
+	c.Closed = cleanClosed(c.Closed, c.TCPPorts)
 	if v4, v6 := splitAddrs(c.Nodes); len(v4)+len(v6) == 0 {
-		c.Guard = []int{}
+		c.Guard, c.Closed = []int{}, []ShieldClosed{}
 	}
 	c.Audit = max(c.Audit, 0)
 }
@@ -503,7 +508,7 @@ func isTrusted(ip netip.Addr, allow []string) bool {
 }
 
 // shieldCounters: packets dropped, by reason (plus srv_<id> for each server's own rules).
-var shieldCounters = []string{"blocked", "banned", "rate_tcp", "conns", "rate_udp", "invalid", "cluster"}
+var shieldCounters = []string{"blocked", "banned", "rate_tcp", "conns", "rate_udp", "invalid", "cluster", "closed"}
 
 // nftScript is the nftables transaction that brings the table to the configuration. It is applied atomically
 // (nft -f): sets of bans and rate meters are kept between two configurations, every rule is rewritten.
@@ -522,6 +527,7 @@ func nftScript(table string, c *ShieldConfig, stale []string) string {
 	w("add set %s rl_udp { type ipv4_addr; flags dynamic,timeout; timeout 1m; size 65536; }", T)
 	w("add set %s conns { type ipv4_addr; flags dynamic; size 65536; }", T)
 	w("add set %s guard_ports { type inet_service; }", T)
+	w("add set %s closed_ports { type inet_service; }", T)
 	w("add set %s nodes { type ipv4_addr; flags interval; auto-merge; }", T)
 	w("add set %s nodes6 { type ipv6_addr; flags interval; auto-merge; }", T)
 	for _, n := range shieldCounters {
@@ -555,6 +561,8 @@ func nftScript(table string, c *ShieldConfig, stale []string) string {
 	fill("udp_ports", intStrings(c.UDPPorts))
 	v4, v6 := splitAddrs(c.Nodes)
 	fill("guard_ports", intStrings(c.Guard))
+	closed := closedPortsOf(c.Closed) // forNode kept this machine's
+	fill("closed_ports", intStrings(closed))
 	fill("nodes", v4)
 	fill("nodes6", v6)
 
@@ -572,6 +580,13 @@ func nftScript(table string, c *ShieldConfig, stale []string) string {
 		w("add rule %s pre tcp dport @guard_ports ip saddr @nodes tcp sport != %d accept", T, auditSourcePort)
 		w("add rule %s pre tcp dport @guard_ports ip6 saddr @nodes6 tcp sport != %d accept", T, auditSourcePort)
 		w(`add rule %s pre tcp dport @guard_ports counter name "cluster" drop`, T)
+	}
+	if len(closed) > 0 {
+		// ports closed to the Internet: same trust as the guard (closedports.go)
+		w(`add rule %s pre tcp dport @closed_ports iif "lo" accept`, T)
+		w("add rule %s pre tcp dport @closed_ports ip saddr @nodes tcp sport != %d accept", T, auditSourcePort)
+		w("add rule %s pre tcp dport @closed_ports ip6 saddr @nodes6 tcp sport != %d accept", T, auditSourcePort)
+		w(`add rule %s pre tcp dport @closed_ports counter name "closed" drop`, T)
 	}
 	w("add rule %s pre meta nfproto ipv4 tcp dport @tcp_ports jump game_tcp", T)
 	w("add rule %s pre meta nfproto ipv4 udp dport @udp_ports jump game_udp", T)
@@ -761,6 +776,7 @@ func (a *App) publishShield(ctx context.Context) error {
 	c.Guard = a.guardPorts(ctx, st, c.Nodes)
 	a.shield.mu.Lock()
 	c.Audit, c.AuditDeep = a.shield.audit, a.shield.deep
+	c.Closed = a.shieldClosed()
 	a.shield.mu.Unlock()
 	c.seal()
 	b, _ := json.Marshal(c)
@@ -919,6 +935,8 @@ func (a *App) handleAdminShield(w http.ResponseWriter, r *http.Request, u *User)
 		if machines == nil {
 			machines = []ClusterNode{}
 		}
+		closed, _ := a.db.ClosedPorts()
+		out["closed"] = closed
 		out["guard"] = map[string]any{"ports": guard, "machines": machines, "joinOpenUntil": joinUntil, "clusterPorts": clusterPorts}
 		out["exposure"] = map[string]any{"results": views, "running": running, "requested": requested, "auto": a.db.exposureAuto(), "deep": a.db.exposureDeep(),
 			"summary": summarize(views)}

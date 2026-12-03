@@ -1,9 +1,9 @@
-import { Ban, Radar, Save, Shield, ShieldAlert, ShieldCheck, ShieldOff, Sparkles, Unlock } from 'lucide-react';
+import { Ban, Lock, Radar, Save, Shield, ShieldAlert, ShieldCheck, ShieldOff, Sparkles, Unlock } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { del, get, post, put, ShieldInfo, ShieldSettings } from '../../api';
+import { ClosedPort, del, get, post, put, ShieldInfo, ShieldSettings } from '../../api';
 import FirewallRules from '../../components/FirewallRules';
-import { Button, Card, Empty, ErrorBox, Field, IconButton, Loading, Tabs, Toggle, useLoad, useUI } from '../../components/ui';
+import { Badge, Button, Card, Empty, ErrorBox, Field, IconButton, Loading, Tabs, Toggle, useLoad, useUI } from '../../components/ui';
 import { t } from '../../i18n';
 import { ago, dateTime, duration } from '../../lib/format';
 import clsx from 'clsx';
@@ -41,6 +41,7 @@ export default function AdminFirewall() {
     <div className="space-y-5">
       <ProtectionCard data={data} onSaved={() => reload(true)} />
       <ExposureCard data={data} reload={() => reload(true)} />
+      <ClosedPortsCard data={data} reload={() => reload(true)} />
       <BlockedCard data={data} />
       <BansCard data={data} reload={() => reload(true)} />
       <Card padded={false} title={t('fw.globalRules')} description={t('fw.globalRulesHint')}>
@@ -152,17 +153,65 @@ function NodeLine({ color, label, detail }: { color: keyof typeof dot; label: st
   );
 }
 
-const counterKeys = ['blocked', 'banned', 'rate_tcp', 'conns', 'rate_udp', 'invalid', 'cluster', 'servers'] as const;
+/** Ports closed to the Internet, machine by machine (by hand, or proposed by tcpcat's AI). Backend: closedports.go. */
+function ClosedPortsCard({ data, reload }: { data: ShieldInfo; reload: () => void }) {
+  const { toast, confirm } = useUI();
+  const machines = data.guard?.machines ?? [];
+  const [node, setNode] = useState(machines[0]?.name ?? '');
+  const [port, setPort] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const list = data.closed ?? [];
+  const add = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    try { await post('/admin/firewall/closed', { node: node || machines[0]?.name, port: +port, note }); toast(t('fw.closedAdded')); setPort(''); setNote(''); reload(); } catch (err: any) { toast(err.message, 'err'); } finally { setBusy(false); }
+  };
+  const reopen = async (c: ClosedPort) => {
+    if (!(await confirm({ title: t('fw.reopenTitle', { port: c.port, node: c.node }), body: t('fw.reopenBody'), confirm: t('fw.reopen'), danger: true }))) return;
+    try { await del(`/admin/firewall/closed/${encodeURIComponent(c.node)}/${c.port}`); reload(); } catch (err: any) { toast(err.message, 'err'); }
+  };
+  return (
+    <Card padded={false} title={<span className="flex items-center gap-2"><Lock className="h-4 w-4 text-brand-300" />{t('fw.closed')}</span>} description={t('fw.closedHint')}>
+      <form onSubmit={add} className="flex flex-wrap items-center gap-2 border-b border-ink-700 px-5 py-4">
+        <select id="fw-closed-node" className="input !w-auto" value={node} onChange={(e) => setNode(e.target.value)} aria-label={t('fw.closedNode')}>
+          {machines.map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
+        </select>
+        <input id="fw-closed-port" type="number" min={1} max={65535} className="input !w-28 font-mono" value={port} onChange={(e) => setPort(e.target.value)} placeholder="8080" aria-label={t('fw.closedPort')} />
+        <input id="fw-closed-note" className="input min-w-0 flex-[1_1_180px]" value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('fw.notePlaceholder')} aria-label={t('fw.closedNote')} />
+        <Button type="submit" icon={<Lock className="h-3.5 w-3.5" />} loading={busy} disabled={!port || !machines.length}>{t('fw.close')}</Button>
+      </form>
+      {!list.length ? <Empty icon={<Lock className="h-6 w-6" />} title={t('fw.closedNone')}>{t('fw.closedNoneHint')}</Empty> : (
+        <table className="w-full text-sm">
+          <thead><tr className="border-b border-ink-700"><th className="th">{t('fw.closedNode')}</th><th className="th">{t('fw.closedPort')}</th><th className="th">{t('fw.closedNote')}</th><th className="th">{t('fw.added')}</th><th className="w-12" /></tr></thead>
+          <tbody>
+            {list.map((c) => (
+              <tr key={c.node + c.port} className="border-b border-ink-800 last:border-0">
+                <td className="px-4 py-2.5 font-mono text-ink-100">{c.node}</td>
+                <td className="px-4 py-2.5 font-mono text-ink-100">{c.port}</td>
+                <td className="px-4 py-2.5 text-ink-300">{c.source === 'ai' && <span className="mr-2 inline-flex"><Badge color="blue">{t('fw.closedByAI')}</Badge></span>}{c.note}</td>
+                <td className="px-4 py-2.5 text-xs text-ink-400">{dateTime(c.createdAt)}</td>
+                <td className="px-4 py-2 text-right"><IconButton title={t('fw.reopen')} onClick={() => reopen(c)}><Unlock className="h-4 w-4" /></IconButton></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </Card>
+  );
+}
+
+const counterKeys = ['blocked', 'banned', 'rate_tcp', 'conns', 'rate_udp', 'invalid', 'cluster', 'closed', 'servers'] as const;
 
 function BlockedCard({ data }: { data: ShieldInfo }) {
   const c = data.counters ?? {};
   const label: Record<(typeof counterKeys)[number], string> = {
     blocked: t('fw.cBlocked'), banned: t('fw.cBanned'), rate_tcp: t('fw.cRateTcp'), conns: t('fw.cConns'),
-    rate_udp: t('fw.cRateUdp'), invalid: t('fw.cInvalid'), cluster: t('fw.cCluster'), servers: t('fw.cServers'),
+    rate_udp: t('fw.cRateUdp'), invalid: t('fw.cInvalid'), cluster: t('fw.cCluster'), closed: t('fw.cClosed'), servers: t('fw.cServers'),
   };
   return (
     <Card title={t('fw.blocked')} description={data.since ? t('fw.since', { date: dateTime(data.since) }) : undefined}>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-8">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-9">
         {counterKeys.map((k) => (
           <div key={k} className="flex min-h-[78px] flex-col justify-between rounded-md border border-ink-700 bg-ink-900 px-3 py-2.5">
             <div className="text-2xs font-medium uppercase tracking-wider text-ink-400">{label[k]}</div>
