@@ -239,7 +239,7 @@ export default function Files() {
                 <th className="th">{t('common.name')}</th>
                 <th className="th hidden text-right sm:table-cell">{t('files.size')}</th>
                 <th className="th hidden text-right md:table-cell">{t('files.modified')}</th>
-                <th className="th w-40" />
+                <th className="w-40 px-4 py-2" />
               </tr>
             </thead>
             <tbody>
