@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { Activity, CalendarClock, Gamepad2, Puzzle, ChevronRight, Copy, Database, Folder, History, Network as NetIcon, Settings, SquareTerminal, Users, Wrench } from 'lucide-react';
+import { Activity, CalendarClock, ChartLine, Gamepad2, Puzzle, ChevronRight, Copy, Database, Folder, History, Network as NetIcon, Settings, SquareTerminal, Users, Wrench } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useParams } from 'react-router-dom';
 import { get, Server, State } from '../../api';
@@ -134,6 +134,7 @@ export default function ServerLayout() {
   const can = (p: string) => server.permissions.includes(p);
   const tabs = [
     { to: '', label: t('tab.console'), icon: SquareTerminal, perm: 'console' },
+    { to: 'stats', label: t('tab.stats'), icon: ChartLine, perm: '' },
     ...(server.features?.some((f) => f.startsWith('minecraft')) ? [{ to: 'players', label: t('tab.players'), icon: Gamepad2, perm: 'console' }] : []),
     ...(server.features?.includes('minecraft-java') ? [{ to: 'plugins', label: t('tab.plugins'), icon: Puzzle, perm: 'files' }] : []),
     { to: 'files', label: t('tab.files'), icon: Folder, perm: 'files' },
@@ -145,7 +146,7 @@ export default function ServerLayout() {
     { to: 'users', label: t('tab.users'), icon: Users, perm: 'users' },
     { to: 'activity', label: t('tab.activity'), icon: Activity, perm: 'activity' },
     { to: 'settings', label: t('tab.settings'), icon: Settings, perm: 'settings' },
-  ].filter((tab) => can(tab.perm));
+  ].filter((tab) => !tab.perm || can(tab.perm));
 
   const uptime = state.status === 'running' && state.startedAt ? duration(Date.now() / 1000 - state.startedAt) : null;
 

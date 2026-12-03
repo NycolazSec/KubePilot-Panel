@@ -18,6 +18,7 @@ import Dashboard from './pages/Dashboard';
 import Account from './pages/Account';
 import ServerLayout from './pages/server/ServerLayout';
 import Console from './pages/server/Console';
+import Stats from './pages/server/Stats';
 import Files from './pages/server/Files';
 import Players from './pages/server/Players';
 import Plugins from './pages/server/Plugins';
@@ -97,6 +98,7 @@ function App() {
               <Route path="account" element={<Account />} />
               <Route path="server/:id" element={<ServerLayout />}>
                 <Route index element={<Console />} />
+                <Route path="stats" element={<Stats />} />
                 <Route path="players" element={<Players />} />
                 <Route path="plugins" element={<Plugins />} />
                 <Route path="files" element={<Files />} />

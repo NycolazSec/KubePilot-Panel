@@ -8,6 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- **Statistics tab** on every server: CPU, memory, disk and (Minecraft) players over the last hour, 6 hours, 24 hours
+  or 7 days, with averages, peaks and the share of time the server was online; hover or arrow keys for exact values,
+  a table view, gaps when the server was off. One sample a minute while a server runs, kept 8 days in the panel's
+  database (`server_stats`), deleted with the server. API: `GET /api/servers/{id}/stats?range=1h|6h|24h|7d`.
 - **New interface**: a light theme (the default) next to the dark one, following the system unless you pick one
   (switch at the bottom of the sidebar and on the sign-in page, saved per browser); the console, the code editor and
   Minecraft MOTDs stay dark. Cleaner shell and components: sidebar with a search box, rounded cards with soft
