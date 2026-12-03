@@ -131,9 +131,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - **Exposure check over IPv6**: the cluster port guard trusts the machines' own IPv6 addresses, so a check over
   IPv6 reported the kubelet (10250) and some cluster ports open to the Internet when only the machines could reach
-  them. IPv6 probes now leave from the check's reserved source port, which the guard treats like any Internet
-  address, as IPv4 probes already did. Unknown ports that tcpcat's AI only says to review no longer count as ports
-  to fix.
+  them. tcpcat's connect scan retries an unanswered port from a random source port, which the guard trusts. Over
+  IPv6, the guard's ports and the closed ports are therefore no longer probed while their rules apply: only the
+  machines reach them over IPv6 there. Over IPv4, probes keep the check's reserved source port and still verify
+  every port. Unknown ports that tcpcat's AI only says to review no longer count as ports to fix.
 
 - `deploy.sh` sends the image it builds to the other nodes (`KUBEPILOT_EXTRA_NODES`, over SSH).
 - `install.sh add-node`: WireGuard detected (no false "unencrypted" warning), ufw rules for the new machine's IP only;

@@ -284,7 +284,7 @@ func TestRunAudit(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{Name: shieldStatusMap, Namespace: "srv"},
 		Data: map[string]string{
 			"node-a": status("node-a", shieldNodeStatus{Listening: []int{22}}),
-			"node-b": status("node-b", shieldNodeStatus{Listening: []int{22, 9000}, Public: []string{"198.51.100.20", "2001:db8::20"}}),
+			"node-b": status("node-b", shieldNodeStatus{Listening: []int{22, 9000, 10250, 8080}, Public: []string{"198.51.100.20", "2001:db8::20"}}),
 		},
 	})
 	probed := map[string][]int{}
@@ -298,6 +298,7 @@ func TestRunAudit(t *testing.T) {
 	}}
 	c := guardConfig()
 	c.Audit, c.AuditDeep = 7, true
+	c.Closed = []ShieldClosed{{Node: "node-b", Port: 8080}, {Node: "node-a", Port: 9000}}
 	ag.runAudit(context.Background(), c)
 	rep := ag.lastAudit()
 	if rep == nil || rep.ID != 7 || rep.Finished == 0 || len(rep.Results) != 2 || !rep.Deep || !deep {
@@ -305,6 +306,15 @@ func TestRunAudit(t *testing.T) {
 	}
 	if _, self := probed["192.0.2.10"]; self || !slices.Contains(probed["198.51.100.20"], 9000) {
 		t.Fatalf("only the other machine, on what it listens on: %v", probed)
+	}
+	// over IPv6, the guard's ports (10250) and node-b's closed ports (8080) only answer the machines: not probed
+	// (tcpcat's connect scan retries from a trusted random port); node-a's closed 9000 still is, and IPv4 gets all
+	v4, v6 := probed["198.51.100.20"], probed["2001:db8::20"]
+	if !slices.Contains(v4, 10250) || !slices.Contains(v4, 8080) || slices.Contains(v6, 10250) || slices.Contains(v6, 8080) || !slices.Contains(v6, 9000) || !slices.Contains(v6, 22) {
+		t.Fatalf("IPv4 %v, IPv6 %v", v4, v6)
+	}
+	if rep.Results[1].Probed != len(v6) {
+		t.Fatalf("probed count over IPv6: %d", rep.Results[1].Probed)
 	}
 	if r := rep.Results[0]; r.Node != "node-b" || r.Addr != "198.51.100.20" || fmt.Sprint(r.Open) != "[22 9000]" || r.AI["en"] == nil {
 		t.Fatalf("IPv4 result: %+v", r)
