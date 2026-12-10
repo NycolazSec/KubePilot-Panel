@@ -244,6 +244,42 @@ func TestSFTPAuth(t *testing.T) {
 	}
 }
 
+func TestSFTPRefusesSHA1Algorithms(t *testing.T) {
+	a, _ := newTestApp(t, false)
+	s, err := newSFTPServer(a, filepath.Join(t.TempDir(), "host_key"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ln, _ := net.Listen("tcp", "127.0.0.1:0")
+	go s.serve(a.ctx, ln)
+	t.Cleanup(func() { ln.Close() })
+
+	handshake := func(c ssh.Config) error {
+		cl, err := ssh.Dial("tcp", ln.Addr().String(), &ssh.ClientConfig{Config: c, User: "nobody.ab12cd34",
+			Auth: []ssh.AuthMethod{ssh.Password("x")}, HostKeyCallback: ssh.InsecureIgnoreHostKey(), Timeout: 5 * time.Second})
+		if err == nil {
+			cl.Close()
+			return nil
+		}
+		if strings.Contains(err.Error(), "unable to authenticate") {
+			return nil // the handshake went through; only the made-up account was refused
+		}
+		return err
+	}
+	if err := handshake(ssh.Config{}); err != nil {
+		t.Fatalf("a modern client must get through the handshake: %v", err)
+	}
+	for name, c := range map[string]ssh.Config{
+		"diffie-hellman-group14-sha1": {KeyExchanges: []string{ssh.InsecureKeyExchangeDH14SHA1}},
+		"hmac-sha1":                   {Ciphers: []string{ssh.CipherAES128CTR}, MACs: []string{ssh.HMACSHA1}},
+		"hmac-sha1-96":                {Ciphers: []string{ssh.CipherAES128CTR}, MACs: []string{ssh.InsecureHMACSHA196}},
+	} {
+		if err := handshake(c); err == nil || !strings.Contains(err.Error(), "no common algorithm") {
+			t.Errorf("%s must not be accepted: %v", name, err)
+		}
+	}
+}
+
 func TestParseSSHKey(t *testing.T) {
 	_, priv, _ := ed25519.GenerateKey(rand.Reader)
 	signer, _ := ssh.NewSignerFromKey(priv)
