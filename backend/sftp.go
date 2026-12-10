@@ -73,6 +73,14 @@ func loadHostKey(file string) (ssh.Signer, error) {
 	return ssh.NewSignerFromKey(priv)
 }
 
+// The library's defaults still offer SHA-1 (diffie-hellman-group14-sha1, hmac-sha1, hmac-sha1-96) for old
+// clients, which audits flag. Every SFTP client of the last ten years (OpenSSH, FileZilla, WinSCP) speaks these.
+var (
+	sftpKeyExchanges = []string{ssh.KeyExchangeMLKEM768X25519, ssh.KeyExchangeCurve25519, ssh.KeyExchangeECDHP256,
+		ssh.KeyExchangeECDHP384, ssh.KeyExchangeECDHP521, ssh.KeyExchangeDH14SHA256, ssh.KeyExchangeDH16SHA512}
+	sftpMACs = []string{ssh.HMACSHA256ETM, ssh.HMACSHA512ETM, ssh.HMACSHA256, ssh.HMACSHA512}
+)
+
 func newSFTPServer(a *App, hostKeyFile string) (*sftpServer, error) {
 	key, err := loadHostKey(hostKeyFile)
 	if err != nil {
@@ -81,6 +89,7 @@ func newSFTPServer(a *App, hostKeyFile string) (*sftpServer, error) {
 	s := &sftpServer{a: a, perIP: map[string]int{}, fingerprint: ssh.FingerprintSHA256(key.PublicKey()),
 		openRoot: func(srv *Server) (Vol, int, error) { return a.openRoot(a.ctx, srv) }}
 	s.config = &ssh.ServerConfig{
+		Config:            ssh.Config{KeyExchanges: sftpKeyExchanges, MACs: sftpMACs},
 		ServerVersion:     "SSH-2.0-KubePilot",
 		MaxAuthTries:      6,
 		PasswordCallback:  s.password,

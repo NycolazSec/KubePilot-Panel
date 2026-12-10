@@ -129,6 +129,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- **SFTP**: the SFTP server offers only modern algorithms. It no longer accepts SHA-1 key exchange
+  (`diffie-hellman-group14-sha1`) or SHA-1 MACs (`hmac-sha1`, `hmac-sha1-96`), which the Go SSH library still offers by
+  default and security audits flag. Every current SFTP client (OpenSSH, FileZilla, WinSCP) keeps working.
+
 - **Exposure check over IPv6**: the cluster port guard trusts the machines' own IPv6 addresses, so a check over
   IPv6 reported the kubelet (10250) and some cluster ports open to the Internet when only the machines could reach
   them. IPv6 probes now leave from the check's reserved source port, which the guard treats like any Internet
