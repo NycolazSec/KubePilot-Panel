@@ -21,7 +21,7 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
 
 # tcpcat (https://tcpcat.io): the firewall agent's exposure check runs it against the other machines (exposure.go).
 # The release archive is checked against its published SHA-256 before anything is extracted.
-FROM alpine:3.24 AS tcpcat
+FROM alpine:3.25 AS tcpcat
 ARG TARGETARCH TCPCAT_VERSION=1.11.0
 ARG TCPCAT_SHA256_AMD64=4b9b437fcace5d3f770ecd8a83a6b75fdd717b8cf650f69e35cd40c94ba0d19b
 ARG TCPCAT_SHA256_ARM64=5b03c58ebfbd2bfd0cf72266e699a145fea7050435b14157d7f45c0fa6b65706
@@ -32,7 +32,7 @@ RUN set -e; \
     tar -xzf /tmp/tcpcat.tar.gz -C /tmp tcpcat; \
     install -m 0755 /tmp/tcpcat /tcpcat
 
-FROM alpine:3.24
+FROM alpine:3.25
 # nft: used only by the firewall agent (`kubepilot shield`, chart value shield.enabled); so is tcpcat
 RUN apk add --no-cache nftables
 COPY --from=tcpcat /tcpcat /usr/local/bin/tcpcat
